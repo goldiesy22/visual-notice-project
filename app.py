@@ -481,7 +481,6 @@ CHOSUNG = ['ㄱ', 'ㄲ', 'ㄴ', 'ㄷ', 'ㄸ', 'ㄹ', 'ㅁ', 'ㅂ', 'ㅃ', 'ㅅ',
 JUNGSUNG = ['ㅏ', 'ㅐ', 'ㅑ', 'ㅒ', 'ㅓ', 'ㅔ', 'ㅕ', 'ㅖ', 'ㅗ', 'ㅘ', 'ㅙ', 'ㅚ', 'ㅛ', 'ㅜ', 'ㅝ', 'ㅞ', 'ㅟ', 'ㅠ', 'ㅡ', 'ㅢ', 'ㅣ']
 JONGSUNG = ['', 'ㄱ', 'ㄲ', 'ㄳ', 'ㄴ', 'ㄵ', 'ㄶ', 'ㄷ', 'ㄹ', 'ㄺ', 'ㄻ', 'ㄼ', 'ㄽ', 'ㄾ', 'ㄿ', 'ㅀ', 'ㅁ', 'ㅂ', 'ㅄ', 'ㅅ', 'ㅆ', 'ㅇ', 'ㅈ', 'ㅊ', 'ㅋ', 'ㅌ', 'ㅍ', 'ㅎ']
 
-# 초등 1·2학년 국어 교과서 및 일상생활 한 글자 낱말 (받침 없는 글자 + 받침 있는 글자 통합)
 SINGLE_CHAR_WORDS = [
     # 받침 없는 한 글자 낱말
     "개", "게", "귀", "나", "너", "뒤", "무", "배", "벼", "비",
@@ -699,54 +698,236 @@ def evaluate_paragraph_reading(target_sentences, spoken_text):
     return accuracy, missing_or_wrong
 
 # ==========================================
-# 4. 수학 학습 데이터 (크기 비교 및 문장제)
+# 4. 수학 학습 데이터 (초등 1·2학년 교육과정 맞춤형)
 # ==========================================
-def generate_compare_numbers(stage, exclude_pair=None):
-    while True:
-        if stage == 1:
-            a = random.randint(1, 9)
-            b = a if random.random() < 0.15 else random.randint(1, 9)
-        elif stage == 2:
-            one_digit = random.randint(1, 9)
-            two_digit = random.randint(10, 99)
-            if random.choice([True, False]):
-                a, b = one_digit, two_digit
-            else:
-                a, b = two_digit, one_digit
-        else:
-            if random.random() < 0.5:
-                tens = random.randint(1, 9)
-                a = tens * 10 + random.randint(0, 9)
-                b = tens * 10 + random.randint(0, 9)
-            else:
-                a = random.randint(10, 99)
-                b = random.randint(10, 99)
-        
-        if (a, b) != exclude_pair:
-            return (a, b)
 
-WORD_PROBLEMS = [
-    {"text": "사과가 3개, 배가 2개 있습니다. 모두 몇 개일까요?", "n1": 3, "op": "+", "n2": 2, "ans": 5, "e1": "🍎", "e2": "🍐"},
-    {"text": "딸기가 4개, 바나나가 5개 있습니다. 과일은 모두 몇 개일까요?", "n1": 4, "op": "+", "n2": 5, "ans": 9, "e1": "🍓", "e2": "🍌"},
-    {"text": "강아지 2마리와 고양이 4마리가 놀고 있습니다. 동물은 모두 몇 마리일까요?", "n1": 2, "op": "+", "n2": 4, "ans": 6, "e1": "🐶", "e2": "🐱"},
-    {"text": "빨간 풍선 5개와 파란 풍선 3개가 있습니다. 풍선은 모두 몇 개일까요?", "n1": 5, "op": "+", "n2": 3, "ans": 8, "e1": "🎈", "e2": "🔵"},
-    {"text": "연필이 6자루, 공책이 2권 있습니다. 학용품은 모두 몇 개일까요?", "n1": 6, "op": "+", "n2": 2, "ans": 8, "e1": "✏️", "e2": "📒"},
-    {"text": "병아리 4마리가 있었는데 3마리가 더 왔습니다. 병아리는 모두 몇 마리일까요?", "n1": 4, "op": "+", "n2": 3, "ans": 7, "e1": "🐤", "e2": "🐤"},
-    {"text": "축구공이 3개, 농구공이 3개 있습니다. 공은 모두 몇 개일까요?", "n1": 3, "op": "+", "n2": 3, "ans": 6, "e1": "⚽", "e2": "🏀"},
-    {"text": "사탕이 6개 있었습니다. 그중에서 2개를 먹었습니다. 남은 사탕은 몇 개일까요?", "n1": 6, "op": "-", "n2": 2, "ans": 4, "e1": "🍬", "e2": "🍬"},
-    {"text": "주차장에 자동차가 7대 있었습니다. 3대가 떠났다면 남은 자동차는 몇 대일까요?", "n1": 7, "op": "-", "n2": 3, "ans": 4, "e1": "🚗", "e2": "🚗"},
-    {"text": "쿠키가 8개 있었습니다. 동생에게 5개를 주었습니다. 남은 쿠키는 몇 개일까요?", "n1": 8, "op": "-", "n2": 5, "ans": 3, "e1": "🍪", "e2": "🍪"},
-    {"text": "꽃밭에 나비가 5마리 앉아 있었습니다. 2마리가 날아갔습니다. 남은 나비는 몇 마리일까요?", "n1": 5, "op": "-", "n2": 2, "ans": 3, "e1": "🦋", "e2": "🦋"},
-    {"text": "토끼가 당근 9개를 가지고 있었습니다. 4개를 먹었다면 남은 당근은 몇 개일까요?", "n1": 9, "op": "-", "n2": 4, "ans": 5, "e1": "🥕", "e2": "🥕"},
-    {"text": "초콜릿이 7개, 사탕이 4개 있습니다. 초콜릿이 사탕보다 몇 개 더 많을까요?", "n1": 7, "op": "-", "n2": 4, "ans": 3, "e1": "🍫", "e2": "🍬"},
-    {"text": "귤이 8개, 복숭아가 3개 있습니다. 귤이 복숭아보다 몇 개 더 많을까요?", "n1": 8, "op": "-", "n2": 3, "ans": 5, "e1": "🍊", "e2": "🍑"}
+# [수학 1] 알맞은 말과 기호 찾기: 문장제 기반 수 크기 비교
+COMPARE_WORD_PROBLEMS_G1 = [
+    {"unit": "1학년 수학 · 9까지의 수 비교하기", "text": "사과 3개와 배 4개가 있습니다. 어느 것의 개수가 더 많나요?", "n1": 3, "n2": 4, "item1": "사과", "item2": "배"},
+    {"unit": "1학년 수학 · 9까지의 수 비교하기", "text": "연필 8자루와 지우개 5개가 있습니다. 두 수의 크기를 비교해 보세요.", "n1": 8, "n2": 5, "item1": "연필", "item2": "지우개"},
+    {"unit": "1학년 수학 · 9까지의 수 비교하기", "text": "강아지 6마리와 고양이 6마리가 있습니다. 두 동물의 수를 비교해 보세요.", "n1": 6, "n2": 6, "item1": "강아지", "item2": "고양이"},
+    {"unit": "1학년 수학 · 50까지의 수", "text": "구슬이 빨간 통에 14개, 파란 통에 19개 들어 있습니다. 어느 통에 구슬이 더 많나요?", "n1": 14, "n2": 19, "item1": "빨간 통", "item2": "파란 통"},
+    {"unit": "1학년 수학 · 50까지의 수", "text": "민준이는 딱지 27장, 서연이는 딱지 23장을 가지고 있습니다. 누가 더 많이 가지고 있나요?", "n1": 27, "n2": 23, "item1": "민준이", "item2": "서연이"},
+    {"unit": "1학년 수학 · 50까지의 수", "text": "꽃밭에 노란 꽃 32송이와 빨간 꽃 41송이가 피었습니다. 두 꽃의 수를 비교해 보세요.", "n1": 32, "n2": 41, "item1": "노란 꽃", "item2": "빨간 꽃"},
+    {"unit": "1학년 수학 · 100까지의 수", "text": "도서관에 동화책 65권과 그림책 58권이 있습니다. 어느 책이 더 많나요?", "n1": 65, "n2": 58, "item1": "동화책", "item2": "그림책"},
+    {"unit": "1학년 수학 · 100까지의 수", "text": "바구니에 귤 74개와 방울토마토 74개가 담겨 있습니다. 두 과일의 개수를 비교해 보세요.", "n1": 74, "n2": 74, "item1": "귤", "item2": "방울토마토"},
+    {"unit": "1학년 수학 · 100까지의 수", "text": "색종이가 초록색 83장, 노란색 89장 있습니다. 어느 색종이가 더 적은가요?", "n1": 83, "n2": 89, "item1": "초록색", "item2": "노란색"},
 ]
 
-def generate_word_problem(exclude_text=None):
+COMPARE_WORD_PROBLEMS_G2 = [
+    {"unit": "2학년 수학 · 세 자리 수", "text": "학교 도서관에 과학책 345권과 역사책 412권이 있습니다. 어느 책이 더 많나요?", "n1": 345, "n2": 412, "item1": "과학책", "item2": "역사책"},
+    {"unit": "2학년 수학 · 세 자리 수", "text": "과수원에서 어제는 사과 580개, 오늘은 사과 530개를 땄습니다. 두 날의 사과 수를 비교해 보세요.", "n1": 580, "n2": 530, "item1": "어제", "item2": "오늘"},
+    {"unit": "2학년 수학 · 세 자리 수", "text": "줄넘기를 지훈이는 264번, 하은이는 269번 넘었습니다. 누가 더 많이 넘었나요?", "n1": 264, "n2": 269, "item1": "지훈이", "item2": "하은이"},
+    {"unit": "2학년 수학 · 세 자리 수", "text": "상자 가에는 블록 720개, 상자 나에는 블록 720개가 들어 있습니다. 두 상자의 블록 수를 비교해 보세요.", "n1": 720, "n2": 720, "item1": "상자 가", "item2": "상자 나"},
+    {"unit": "2학년 수학 · 네 자리 수", "text": "놀이공원에 토요일에는 2450명, 일요일에는 3120명이 방문했습니다. 어느 날에 사람이 더 많았나요?", "n1": 2450, "n2": 3120, "item1": "토요일", "item2": "일요일"},
+    {"unit": "2학년 수학 · 네 자리 수", "text": "문구점에 공책 1580권과 연필 1530자루가 있습니다. 두 학용품의 수를 비교해 보세요.", "n1": 1580, "n2": 1530, "item1": "공책", "item2": "연필"},
+    {"unit": "2학년 수학 · 네 자리 수", "text": "농장에 병아리 4090마리와 오리 4120마리가 있습니다. 어느 동물이 더 많은가요?", "n1": 4090, "n2": 4120, "item1": "병아리", "item2": "오리"},
+    {"unit": "2학년 수학 · 네 자리 수", "text": "마을 도서관에 6300권, 학교 도서관에 6300권의 책이 있습니다. 두 도서관의 책 수를 비교해 보세요.", "n1": 6300, "n2": 6300, "item1": "마을 도서관", "item2": "학교 도서관"},
+]
+
+def generate_compare_word_problem(grade: str, exclude_text=None):
+    pool = COMPARE_WORD_PROBLEMS_G1 if grade == "1학년" else COMPARE_WORD_PROBLEMS_G2
     while True:
-        prob = random.choice(WORD_PROBLEMS)
+        item = random.choice(pool)
+        if item["text"] != exclude_text:
+            return item
+
+def get_place_compare_hint(n1: int, n2: int) -> str:
+    """두 수의 자릿수별 비교 원리 설명 생성"""
+    if len(str(n1)) != len(str(n2)):
+        return f"**{n1}**은(는) {len(str(n1))}자리 수이고, **{n2}**은(는) {len(str(n2))}자리 수예요. 자릿수가 많은 쪽이 더 큽니다!"
+    if n1 == n2:
+        return f"**{n1}**과(와) **{n2}**은(는) 모든 자리의 숫자가 같으므로 크기가 **같아요(=)**!"
+    
+    place_names = ["일의 자리", "십의 자리", "백의 자리", "천의 자리"]
+    s1, s2 = str(n1), str(n2)
+    length = len(s1)
+    for idx in range(length):
+        if s1[idx] != s2[idx]:
+            p_name = place_names[length - 1 - idx]
+            bigger = n1 if int(s1[idx]) > int(s2[idx]) else n2
+            return f"가장 높은 자리부터 차례대로 비교하면 **{p_name}** 숫자(`{s1[idx]}`와 `{s2[idx]}`)가 달라요! 따라서 **{bigger}**이(가) 더 큽니다."
+    return ""
+
+# [수학 2] 차근차근 식 세우기: 1학년(덧셈·뺄셈) / 2학년(곱셈구구 중심 + 덧셈·뺄셈)
+WORD_PROBLEMS_G1 = [
+    {"unit": "1학년 수학 · 덧셈과 뺄셈", "text": "사과가 3개, 배가 2개 있습니다. 모두 몇 개일까요?", "n1": 3, "op": "+", "n2": 2, "ans": 5, "e1": "🍎", "e2": "🍐"},
+    {"unit": "1학년 수학 · 덧셈과 뺄셈", "text": "딸기가 4개, 바나나가 5개 있습니다. 과일은 모두 몇 개일까요?", "n1": 4, "op": "+", "n2": 5, "ans": 9, "e1": "🍓", "e2": "🍌"},
+    {"unit": "1학년 수학 · 덧셈과 뺄셈", "text": "강아지 2마리와 고양이 4마리가 놀고 있습니다. 동물은 모두 몇 마리일까요?", "n1": 2, "op": "+", "n2": 4, "ans": 6, "e1": "🐶", "e2": "🐱"},
+    {"unit": "1학년 수학 · 덧셈과 뺄셈", "text": "빨간 풍선 5개와 파란 풍선 3개가 있습니다. 풍선은 모두 몇 개일까요?", "n1": 5, "op": "+", "n2": 3, "ans": 8, "e1": "🎈", "e2": "🔵"},
+    {"unit": "1학년 수학 · 덧셈과 뺄셈", "text": "연필이 6자루, 공책이 2권 있습니다. 학용품은 모두 몇 개일까요?", "n1": 6, "op": "+", "n2": 2, "ans": 8, "e1": "✏️", "e2": "📒"},
+    {"unit": "1학년 수학 · 덧셈과 뺄셈", "text": "병아리 4마리가 있었는데 3마리가 더 왔습니다. 병아리는 모두 몇 마리일까요?", "n1": 4, "op": "+", "n2": 3, "ans": 7, "e1": "🐤", "e2": "🐤"},
+    {"unit": "1학년 수학 · 덧셈과 뺄셈", "text": "사탕이 6개 있었습니다. 그중에서 2개를 먹었습니다. 남은 사탕은 몇 개일까요?", "n1": 6, "op": "-", "n2": 2, "ans": 4, "e1": "🍬", "e2": "🍬"},
+    {"unit": "1학년 수학 · 덧셈과 뺄셈", "text": "주차장에 자동차가 7대 있었습니다. 3대가 떠났다면 남은 자동차는 몇 대일까요?", "n1": 7, "op": "-", "n2": 3, "ans": 4, "e1": "🚗", "e2": "🚗"},
+    {"unit": "1학년 수학 · 덧셈과 뺄셈", "text": "쿠키가 8개 있었습니다. 동생에게 5개를 주었습니다. 남은 쿠키는 몇 개일까요?", "n1": 8, "op": "-", "n2": 5, "ans": 3, "e1": "🍪", "e2": "🍪"},
+    {"unit": "1학년 수학 · 덧셈과 뺄셈", "text": "토끼가 당근 9개를 가지고 있었습니다. 4개를 먹었다면 남은 당근은 몇 개일까요?", "n1": 9, "op": "-", "n2": 4, "ans": 5, "e1": "🥕", "e2": "🥕"},
+    {"unit": "1학년 수학 · 덧셈과 뺄셈", "text": "초콜릿이 7개, 사탕이 4개 있습니다. 초콜릿이 사탕보다 몇 개 더 많을까요?", "n1": 7, "op": "-", "n2": 4, "ans": 3, "e1": "🍫", "e2": "🍬"},
+]
+
+WORD_PROBLEMS_G2 = [
+    {"unit": "2학년 수학 · 곱셈구구 (2단)", "text": "접시 4개에 사과가 2개씩 담겨 있습니다. 사과는 모두 몇 개일까요?", "n1": 2, "op": "×", "n2": 4, "ans": 8, "e1": "🍎", "e2": "🍎"},
+    {"unit": "2학년 수학 · 곱셈구구 (3단)", "text": "바구니 3개에 딸기가 3개씩 들어 있습니다. 딸기는 모두 몇 개일까요?", "n1": 3, "op": "×", "n2": 3, "ans": 9, "e1": "🍓", "e2": "🍓"},
+    {"unit": "2학년 수학 · 곱셈구구 (3단)", "text": "세발자전거 4대의 바퀴는 모두 몇 개일까요? (자전거 1대에 바퀴 3개)", "n1": 3, "op": "×", "n2": 4, "ans": 12, "e1": "🛞", "e2": "🛞"},
+    {"unit": "2학년 수학 · 곱셈구구 (4단)", "text": "자동차 3대의 바퀴는 모두 몇 개일까요? (자동차 1대에 바퀴 4개)", "n1": 4, "op": "×", "n2": 3, "ans": 12, "e1": "🚗", "e2": "🚗"},
+    {"unit": "2학년 수학 · 곱셈구구 (5단)", "text": "한 줄에 병아리가 5마리씩 4줄 서 있습니다. 병아리는 모두 몇 마리일까요?", "n1": 5, "op": "×", "n2": 4, "ans": 20, "e1": "🐤", "e2": "🐤"},
+    {"unit": "2학년 수학 · 곱셈구구 (6단)", "text": "상자 3개에 쿠키가 6개씩 들어 있습니다. 쿠키는 모두 몇 개일까요?", "n1": 6, "op": "×", "n2": 3, "ans": 18, "e1": "🍪", "e2": "🍪"},
+    {"unit": "2학년 수학 · 곱셈구구 (7단)", "text": "일주일은 7일입니다. 3주일은 모두 며칠일까요?", "n1": 7, "op": "×", "n2": 3, "ans": 21, "e1": "📅", "e2": "📅"},
+    {"unit": "2학년 수학 · 곱셈구구 (8단)", "text": "문어 2마리의 다리는 모두 몇 개일까요? (문어 1마리에 다리 8개)", "n1": 8, "op": "×", "n2": 2, "ans": 16, "e1": "🐙", "e2": "🐙"},
+    {"unit": "2학년 수학 · 곱셈구구 (9단)", "text": "한 봉지에 사탕이 9개씩 2봉지 있습니다. 사탕은 모두 몇 개일까요?", "n1": 9, "op": "×", "n2": 2, "ans": 18, "e1": "🍬", "e2": "🍬"},
+    {"unit": "2학년 수학 · 덧셈과 뺄셈", "text": "구슬이 8개 있었는데 친구에게 5개를 더 받았습니다. 구슬은 모두 몇 개일까요?", "n1": 8, "op": "+", "n2": 5, "ans": 13, "e1": "🔵", "e2": "🔵"},
+    {"unit": "2학년 수학 · 덧셈과 뺄셈", "text": "연필이 9자루 있었습니다. 그중에서 4자루를 동생에게 주었습니다. 남은 연필은 몇 자루일까요?", "n1": 9, "op": "-", "n2": 4, "ans": 5, "e1": "✏️", "e2": "✏️"},
+]
+
+def generate_word_problem(grade: str, exclude_text=None):
+    pool = WORD_PROBLEMS_G1 if grade == "1학년" else WORD_PROBLEMS_G2
+    while True:
+        prob = random.choice(pool)
         if prob["text"] != exclude_text:
             return prob
+
+# [수학 3] 숫자 읽기 (한자어 수 읽기 + 고유어 수 읽기 및 자릿수별 오류 진단)
+SINO_DIGITS = ["", "일", "이", "삼", "사", "오", "육", "칠", "팔", "구"]
+NATIVE_ONES = ["", "하나", "둘", "셋", "넷", "다섯", "여섯", "일곱", "여덟", "아홉"]
+NATIVE_TENS = ["", "열", "스물", "서른", "마흔", "쉰", "예순", "일흔", "여든", "아흔"]
+
+def generate_read_number(grade: str, exclude_num=None):
+    """1학년: 1~99 (두 자릿수 중심) / 2학년: 100~9999 (세 자리·네 자리 수)"""
+    while True:
+        if grade == "1학년":
+            # 85% 확률로 십의 자리·일의 자리가 모두 있는 두 자릿수(11~99) 출제
+            if random.random() < 0.85:
+                tens = random.randint(1, 9)
+                ones = random.randint(1, 9)
+                num = tens * 10 + ones
+            else:
+                num = random.choice([10, 20, 30, 40, 50, 60, 70, 80, 90, 5, 7, 8, 9])
+        else:
+            # 2학년: 세 자리 수(50%) / 네 자리 수(50%, 0 포함 숫자 포함)
+            if random.random() < 0.5:
+                num = random.randint(101, 999)
+            else:
+                if random.random() < 0.45:
+                    # 0이 포함된 네 자리 수 (예: 2040, 3508, 4005)
+                    th = random.randint(1, 9)
+                    hu = random.choice([0, random.randint(1, 9)])
+                    te = 0 if hu != 0 else random.randint(1, 9)
+                    on = random.randint(0, 9)
+                    num = th * 1000 + hu * 100 + te * 10 + on
+                else:
+                    num = random.randint(1001, 9999)
+        if num != exclude_num:
+            return num
+
+def get_place_readings(num: int):
+    """숫자를 천·백·십·일의 자리별로 분해하여 한자어·고유어 읽기 반환"""
+    thousands = num // 1000
+    hundreds = (num % 1000) // 100
+    tens = (num % 100) // 10
+    ones = num % 10
+
+    places = []
+    if thousands > 0:
+        sino_th = "천" if thousands == 1 else f"{SINO_DIGITS[thousands]}천"
+        places.append({"label": "천의 자리", "digit": thousands, "val": thousands * 1000, "sino": sino_th, "native": None})
+    if hundreds > 0:
+        sino_hu = "백" if hundreds == 1 else f"{SINO_DIGITS[hundreds]}백"
+        places.append({"label": "백의 자리", "digit": hundreds, "val": hundreds * 100, "sino": sino_hu, "native": None})
+    if tens > 0:
+        sino_te = "십" if tens == 1 else f"{SINO_DIGITS[tens]}십"
+        nat_te = NATIVE_TENS[tens] if num < 100 else None
+        places.append({"label": "십의 자리", "digit": tens, "val": tens * 10, "sino": sino_te, "native": nat_te})
+    if ones > 0:
+        sino_on = SINO_DIGITS[ones]
+        nat_on = NATIVE_ONES[ones] if num < 100 else None
+        places.append({"label": "일의 자리", "digit": ones, "val": ones, "sino": sino_on, "native": nat_on})
+    return places
+
+def format_full_readings(num: int):
+    places = get_place_readings(num)
+    sino_full = "".join(p["sino"] for p in places)
+    if num < 100:
+        native_full = "".join(p["native"] for p in places if p["native"])
+        return sino_full, native_full
+    return sino_full, None
+
+def parse_sino_places(text: str):
+    clean = text.replace(" ", "").strip()
+    pattern = r"^([일이삼사오육칠팔구]?천)?([일이삼사오육칠팔구]?백)?([일이삼사오육칠팔구]?십)?([일이삼사오육칠팔구])?$"
+    m = re.match(pattern, clean)
+    if not m or clean == "":
+        return None
+    return {
+        "천의 자리": m.group(1) or "",
+        "백의 자리": m.group(2) or "",
+        "십의 자리": m.group(3) or "",
+        "일의 자리": m.group(4) or "",
+    }
+
+def parse_native_places(text: str):
+    clean = text.replace(" ", "").strip()
+    tens_pat = "(" + "|".join(NATIVE_TENS[1:]) + ")?"
+    ones_pat = "(" + "|".join(NATIVE_ONES[1:]) + ")?"
+    m = re.match(f"^{tens_pat}{ones_pat}$", clean)
+    if not m or clean == "":
+        return None
+    return {
+        "십의 자리": m.group(1) or "",
+        "일의 자리": m.group(2) or "",
+    }
+
+def diagnose_reading_attempt(num: int, user_text: str, mode_type: str):
+    """
+    mode_type: 'sino' (일, 이, 삼... 읽기) or 'native' (하나, 둘, 셋... 읽기)
+    Returns (is_ok: bool, wrong_places: list[str], html_feedback: str)
+    """
+    clean = user_text.replace(" ", "").strip()
+    sino_target, native_target = format_full_readings(num)
+    target_str = sino_target if mode_type == "sino" else native_target
+
+    if clean == target_str:
+        return True, [], ""
+
+    places = get_place_readings(num)
+    expected_map = {p["label"]: (p["sino"] if mode_type == "sino" else (p["native"] or "")) for p in places}
+
+    parsed = parse_sino_places(clean) if mode_type == "sino" else parse_native_places(clean)
+    relevant_labels = [p["label"] for p in places]
+    if mode_type == "sino":
+        all_labels = ["천의 자리", "백의 자리", "십의 자리", "일의 자리"]
+        # Check any non-zero place in target OR any place the user erroneously added (e.g., reading a 0 place)
+        check_labels = [lbl for lbl in all_labels if expected_map.get(lbl, "") != "" or (parsed and parsed.get(lbl, "") != "")]
+    else:
+        all_labels = ["십의 자리", "일의 자리"]
+        check_labels = [lbl for lbl in all_labels if expected_map.get(lbl, "") != "" or (parsed and parsed.get(lbl, "") != "")]
+
+    if not check_labels:
+        check_labels = relevant_labels
+
+    if parsed is None:
+        # 형식 자체가 맞지 않는 경우 모든 유효 자릿수를 오류로 표시
+        html_parts = []
+        for p in places:
+            exp_val = p["sino"] if mode_type == "sino" else p["native"]
+            html_parts.append(f"<span style='color: #DC2626; font-weight: 800;'>{p['label']}({p['digit']} → {exp_val})</span>")
+        return False, relevant_labels, " + ".join(html_parts)
+
+    wrong_places = []
+    html_parts = []
+    for lbl in check_labels:
+        exp_chunk = expected_map.get(lbl, "")
+        got_chunk = parsed.get(lbl, "")
+        # 해당 자릿수의 원래 숫자 찾기
+        digit_val = next((p["digit"] for p in places if p["label"] == lbl), 0)
+        if exp_chunk == got_chunk:
+            html_parts.append(f"<span style='color: #16A34A; font-weight: 700;'>✔ {lbl}({digit_val} → {exp_chunk})</span>")
+        else:
+            wrong_places.append(lbl)
+            if exp_chunk == "":
+                html_parts.append(f"<span style='color: #DC2626; font-weight: 800;'>✘ {lbl}(0은 읽지 않음)</span>")
+            else:
+                html_parts.append(f"<span style='color: #DC2626; font-weight: 800;'>✘ {lbl}({digit_val} → {exp_chunk})</span>")
+
+    return False, wrong_places, " &nbsp;|&nbsp; ".join(html_parts)
 
 # ==========================================
 # 5. 실제 학습 이력 기록(Logging) 함수 (한국 시간 KST 적용)
@@ -835,25 +1016,60 @@ if "k3_show_guide" not in st.session_state:
 if "k3_tts_used" not in st.session_state:
     st.session_state.k3_tts_used = False
 
-# [수학 1] 크기 비교 상태
-if "m1_stage" not in st.session_state:
-    st.session_state.m1_stage = 1
-if "m1_pair" not in st.session_state:
-    st.session_state.m1_pair = generate_compare_numbers(1)
+# [수학 공통] 선택 학년 상태
+if "math_grade" not in st.session_state:
+    st.session_state.math_grade = "1학년"
+
+# [수학 1] 문장제 수 크기 비교 상태
+if "m1_prob" not in st.session_state:
+    st.session_state.m1_prob = COMPARE_WORD_PROBLEMS_G1[0]
+if "m1_show_hint" not in st.session_state:
+    st.session_state.m1_show_hint = False
 if "m1_solved" not in st.session_state:
     st.session_state.m1_solved = False
 if "m1_q_count" not in st.session_state:
     st.session_state.m1_q_count = 0
 
-# [수학 2] 문장제 상태
+# [수학 2] 차근차근 식 세우기 상태
 if "m2_prob" not in st.session_state:
-    st.session_state.m2_prob = WORD_PROBLEMS[0]
+    st.session_state.m2_prob = WORD_PROBLEMS_G1[0]
 if "m2_show_hint" not in st.session_state:
     st.session_state.m2_show_hint = False
 if "m2_solved" not in st.session_state:
     st.session_state.m2_solved = False
 if "m2_q_count" not in st.session_state:
     st.session_state.m2_q_count = 0
+
+# [수학 3] 숫자 읽기 상태
+if "m3_num" not in st.session_state:
+    st.session_state.m3_num = 95
+if "m3_show_hint" not in st.session_state:
+    st.session_state.m3_show_hint = False
+if "m3_tts_used" not in st.session_state:
+    st.session_state.m3_tts_used = False
+if "m3_solved" not in st.session_state:
+    st.session_state.m3_solved = False
+if "m3_q_count" not in st.session_state:
+    st.session_state.m3_q_count = 0
+
+def reset_math_for_grade(grade: str):
+    st.session_state.math_grade = grade
+    
+    st.session_state.m1_prob = generate_compare_word_problem(grade)
+    st.session_state.m1_show_hint = False
+    st.session_state.m1_solved = False
+    st.session_state.m1_q_count += 1
+    
+    st.session_state.m2_prob = generate_word_problem(grade)
+    st.session_state.m2_show_hint = False
+    st.session_state.m2_solved = False
+    st.session_state.m2_q_count += 1
+    
+    st.session_state.m3_num = 95 if grade == "1학년" else generate_read_number("2학년")
+    st.session_state.m3_show_hint = False
+    st.session_state.m3_tts_used = False
+    st.session_state.m3_solved = False
+    st.session_state.m3_q_count += 1
 
 def reset_student_progress():
     st.session_state.k1_streak = 0
@@ -880,15 +1096,8 @@ def reset_student_progress():
     st.session_state.k3_tts_used = False
     st.session_state.k3_q_count += 1
     
-    st.session_state.m1_stage = 1
-    st.session_state.m1_pair = generate_compare_numbers(1)
-    st.session_state.m1_solved = False
-    st.session_state.m1_q_count += 1
-    
-    st.session_state.m2_prob = WORD_PROBLEMS[0]
-    st.session_state.m2_show_hint = False
-    st.session_state.m2_solved = False
-    st.session_state.m2_q_count += 1
+    default_g = st.session_state.student_info["grade"] if st.session_state.student_info else "1학년"
+    reset_math_for_grade(default_g)
 
 # --- 왼쪽 사이드바 (메뉴 선택) ---
 st.sidebar.title("메뉴 선택")
@@ -982,7 +1191,6 @@ if mode == "학생용":
                     unsafe_allow_html=True
                 )
                 
-                # 🔊 음성 지원 도구 바 (글자 전체 듣기 + 글자 짜임별 듣기)
                 tts_c1, tts_c2 = st.columns(2)
                 with tts_c1:
                     if st.button("🔊 글자 소리 들어보기", key=f"k1_tts_btn_{st.session_state.k1_q_count}", use_container_width=True):
@@ -1381,104 +1589,119 @@ if mode == "학생용":
         # --- 수학 학습 탭 ---
         # ==========================================
         with tab_math:
-            math_choice = st.radio("어떤 연습을 할까요?", ["1. 알맞은 말과 기호 찾기", "2. 차근차근 식 세우기"], horizontal=True)
+            # ------------------------------------------
+            # 학년 선택 바 (1학년 / 2학년 교육과정 맞춤형 문제 출제)
+            # ------------------------------------------
+            g_col1, g_col2 = st.columns([1.6, 2.4])
+            with g_col1:
+                selected_math_grade = st.radio(
+                    "📚 학습할 학년을 선택하세요:",
+                    ["1학년", "2학년"],
+                    index=0 if st.session_state.math_grade == "1학년" else 1,
+                    horizontal=True
+                )
+            with g_col2:
+                if selected_math_grade == "1학년":
+                    st.caption("📖 **1학년 수학 교육과정**: 9·50·100까지의 수 크기 비교, 덧셈과 뺄셈, 두 자릿수 이하 숫자 읽기")
+                else:
+                    st.caption("📖 **2학년 수학 교육과정**: 세 자리·네 자리 수 크기 비교, **곱셈구구(2~9단)**·덧셈과 뺄셈, 네 자리 수까지 숫자 읽기")
+            
+            if selected_math_grade != st.session_state.math_grade:
+                reset_math_for_grade(selected_math_grade)
+                st.rerun()
+            
+            math_choice = st.radio(
+                "어떤 연습을 할까요?",
+                ["1. 알맞은 말과 기호 찾기", "2. 차근차근 식 세우기", "3. 숫자 읽기"],
+                horizontal=True
+            )
             st.divider()
             
             # ------------------------------------------
-            # [수학 1] 알맞은 말과 기호 찾기 (크기 비교)
+            # [수학 1] 알맞은 말과 기호 찾기 (문장제 기반 수 크기 비교)
             # ------------------------------------------
             if math_choice == "1. 알맞은 말과 기호 찾기":
                 st.subheader("1. 알맞은 말과 기호 찾기")
                 
-                m1_options = [
-                    "1단계: 한 자릿수끼리 비교",
-                    "2단계: 한 자릿수와 두 자릿수 비교",
-                    "3단계: 두 자릿수끼리 비교"
-                ]
-                selected_m1_label = st.radio(
-                    "연습할 수의 크기를 선택하세요:",
-                    m1_options,
-                    index=st.session_state.m1_stage - 1,
-                    horizontal=True
-                )
-                selected_m1_stage = m1_options.index(selected_m1_label) + 1
+                m1_prob = st.session_state.m1_prob
+                m1_idx = st.session_state.m1_q_count
                 
-                if selected_m1_stage != st.session_state.m1_stage:
-                    st.session_state.m1_stage = selected_m1_stage
-                    st.session_state.m1_pair = generate_compare_numbers(selected_m1_stage)
-                    st.session_state.m1_solved = False
-                    st.session_state.m1_q_count += 1
-                    st.rerun()
+                st.caption(f"📚 관련 단원: **{m1_prob['unit']}**")
+                st.info(f"📖 **문제:** {m1_prob['text']}")
+                st.write("문장에 나오는 두 수를 빈칸에 적고, 알맞은 크기 비교 기호(`>`, `<`, `=`)를 골라 식으로 나타내 보자!")
                 
-                st.write("두 숫자의 크기를 비교해 알맞은 말과 기호를 골라보자!")
+                c_n1, c_op, c_n2 = st.columns([2, 1.5, 2])
+                with c_n1:
+                    m1_in1 = st.text_input("첫 번째 숫자", placeholder="숫자 입력", key=f"m1_n1_{m1_idx}")
+                with c_op:
+                    m1_op = st.selectbox("크기 비교 기호", ["선택", ">", "<", "="], key=f"m1_op_{m1_idx}")
+                with c_n2:
+                    m1_in2 = st.text_input("두 번째 숫자", placeholder="숫자 입력", key=f"m1_n2_{m1_idx}")
                 
-                num_left, num_right = st.session_state.m1_pair
-                if num_left > num_right:
-                    correct_choice = "크다 (>)"
-                elif num_left < num_right:
-                    correct_choice = "작다 (<)"
+                if not st.session_state.m1_show_hint:
+                    if st.button("💡 힌트 보기 (자릿수 비교 방법)", key=f"m1_hint_btn_{m1_idx}"):
+                        st.session_state.m1_show_hint = True
+                        st.rerun()
                 else:
-                    correct_choice = "같다 (=)"
+                    st.warning(f"💡 **비교 힌트:** {get_place_compare_hint(m1_prob['n1'], m1_prob['n2'])}")
                 
-                col_a, col_b, col_c = st.columns([1, 2, 1])
-                with col_a:
-                    st.markdown(f"<h1 style='text-align: center; font-size: 70px;'>{num_left}</h1>", unsafe_allow_html=True)
-                with col_b:
-                    user_answer = st.selectbox(
-                        f"왼쪽 수({num_left})는 오른쪽 수({num_right})보다...",
-                        ["선택하세요", "크다 (>)", "작다 (<)", "같다 (=)"],
-                        key=f"m1_select_{st.session_state.m1_q_count}"
-                    )
-                with col_c:
-                    st.markdown(f"<h1 style='text-align: center; font-size: 70px;'>{num_right}</h1>", unsafe_allow_html=True)
+                st.write("")
                 
                 if st.session_state.m1_solved:
-                    st.success(f"🎉 정답이에요! **{num_left}**은(는) **{num_right}**보다 **{correct_choice}**가 맞습니다!")
-                    if st.button("➡️ 다음 숫자 비교하기", type="primary", use_container_width=True):
-                        st.session_state.m1_pair = generate_compare_numbers(st.session_state.m1_stage, exclude_pair=(num_left, num_right))
+                    n1, n2 = m1_prob["n1"], m1_prob["n2"]
+                    std_op = ">" if n1 > n2 else ("<" if n1 < n2 else "=")
+                    st.success(f"🎉 정답이에요! 문장을 식으로 바르게 나타내어 **{n1} {std_op} {n2}**로 정확히 비교했네요!")
+                    if st.button("➡️ 다음 문제 풀기", type="primary", use_container_width=True, key="next_m1_btn"):
+                        st.session_state.m1_prob = generate_compare_word_problem(selected_math_grade, exclude_text=m1_prob["text"])
+                        st.session_state.m1_show_hint = False
                         st.session_state.m1_solved = False
                         st.session_state.m1_q_count += 1
                         st.rerun()
                 else:
                     if st.button("정답 확인하기", key="math_btn_1", type="primary"):
-                        if user_answer == "선택하세요":
-                            st.warning("알맞은 말과 기호를 먼저 선택해 줘.")
-                        elif user_answer == correct_choice:
-                            log_attempt("수학", "수 크기 비교", f"{num_left} ○ {num_right}", user_answer, True, "없음")
-                            st.session_state.m1_solved = True
-                            st.rerun()
+                        s1 = m1_in1.strip()
+                        s2 = m1_in2.strip()
+                        if s1 == "" or s2 == "" or m1_op == "선택":
+                            st.warning("첫 번째 숫자, 크기 비교 기호, 두 번째 숫자를 모두 입력해 주세요!")
+                        elif not (s1.isdigit() and s2.isdigit()):
+                            st.warning("숫자 입력칸에는 숫자만 적어 주세요!")
                         else:
-                            if st.session_state.m1_stage == 2:
-                                err_label = "자릿수 비교 오류"
-                                st.error("💡 아쉽지만 다시 생각해 볼까? **한 자릿수(1~9)**보다 **두 자릿수(10~99)**가 항상 더 커요!")
-                            elif st.session_state.m1_stage == 3:
-                                if (num_left // 10) != (num_right // 10):
-                                    err_label = "십의 자리 비교 오류"
-                                    st.error("💡 아쉽지만 다시 생각해 볼까? 두 자릿수는 **십의 자리(앞자리) 숫자**가 큰 쪽이 더 커요!")
-                                else:
-                                    err_label = "일의 자리 비교 오류"
-                                    st.error("💡 십의 자리 숫자가 같네요! 이럴 때는 **일의 자리(뒷자리) 숫자** 크기를 비교해 보세요!")
-                            else:
-                                err_label = "한 자릿수 크기 비교 오류"
-                                st.error("💡 아쉽지만 다시 한번 수의 순서를 떠올리며 비교해 볼까?")
+                            u1, u2 = int(s1), int(s2)
+                            recorded_expr = f"{u1} {m1_op} {u2}"
+                            target_pair = {m1_prob["n1"], m1_prob["n2"]}
                             
-                            log_attempt("수학", "수 크기 비교", f"{num_left} ○ {num_right}", user_answer, False, err_label)
+                            if {u1, u2} != target_pair:
+                                log_attempt("수학", "수 크기 비교(문장제)", m1_prob["text"], recorded_expr, False, "문장제 숫자 추출 오류", hint_used=st.session_state.m1_show_hint)
+                                st.error(f"💡 문제에 나온 두 숫자(**{m1_prob['n1']}**, **{m1_prob['n2']}**)를 양쪽 빈칸에 먼저 넣어 볼까요?")
+                            else:
+                                expected_op = ">" if u1 > u2 else ("<" if u1 < u2 else "=")
+                                if m1_op == expected_op:
+                                    log_attempt("수학", "수 크기 비교(문장제)", m1_prob["text"], recorded_expr, True, "없음", hint_used=st.session_state.m1_show_hint)
+                                    st.session_state.m1_solved = True
+                                    st.rerun()
+                                else:
+                                    err_label = "자릿수·부등호 비교 오류" if selected_math_grade == "2학년" else "부등호·크기 비교 오류"
+                                    log_attempt("수학", "수 크기 비교(문장제)", m1_prob["text"], recorded_expr, False, err_label, hint_used=st.session_state.m1_show_hint)
+                                    st.error(f"💡 숫자는 잘 찾았어요! 부등호의 벌어진 쪽(`>`)이 더 큰 수를 향해야 해요. {get_place_compare_hint(u1, u2)}")
                     
                     st.write("")
-                    if st.button("🔄 다른 숫자로 바꾸기", key="skip_m1_btn"):
-                        st.session_state.m1_pair = generate_compare_numbers(st.session_state.m1_stage, exclude_pair=(num_left, num_right))
+                    if st.button("🔄 다른 문제로 바꾸기", key="skip_m1_btn"):
+                        st.session_state.m1_prob = generate_compare_word_problem(selected_math_grade, exclude_text=m1_prob["text"])
+                        st.session_state.m1_show_hint = False
                         st.session_state.m1_q_count += 1
                         st.rerun()
                     
             # ------------------------------------------
-            # [수학 2] 차근차근 식 세우기 (문장제 + 그림 힌트)
+            # [수학 2] 차근차근 식 세우기 (1학년 덧셈·뺄셈 / 2학년 곱셈구구·덧셈·뺄셈)
             # ------------------------------------------
             elif math_choice == "2. 차근차근 식 세우기":
                 st.subheader("2. 차근차근 식 세우기")
                 
                 prob = st.session_state.m2_prob
                 q_idx = st.session_state.m2_q_count
+                op_choices = ["선택", "+", "-"] if selected_math_grade == "1학년" else ["선택", "+", "-", "×"]
                 
+                st.caption(f"📚 관련 단원: **{prob['unit']}**")
                 st.info(f"📖 **문제:** {prob['text']}")
                 
                 st.write("문제에 알맞은 숫자와 기호를 넣어 식을 세워보자!")
@@ -1486,7 +1709,7 @@ if mode == "학생용":
                 with col1:
                     num1_in = st.text_input("첫 번째 숫자", key=f"m_num1_{q_idx}")
                 with col2:
-                    op_in = st.selectbox("기호", ["선택", "+", "-"], key=f"m_op_{q_idx}")
+                    op_in = st.selectbox("기호", op_choices, key=f"m_op_{q_idx}")
                 with col3:
                     num2_in = st.text_input("두 번째 숫자", key=f"m_num2_{q_idx}")
                 with col4:
@@ -1504,36 +1727,54 @@ if mode == "학생용":
                 if st.session_state.m2_show_hint:
                     st.divider()
                     st.markdown("#### 🎨 그림 힌트")
-                    st.write("그림의 개수를 직접 세어 보고, **그림 사이의 기호(+, -)**와 **등호(=) 옆 정답**을 채워도 정답으로 인정돼요!")
                     
-                    emoji_group_1 = " ".join([prob["e1"]] * prob["n1"])
-                    emoji_group_2 = " ".join([prob["e2"]] * prob["n2"])
-                    
-                    hcol1, hcol2, hcol3, hcol4, hcol5 = st.columns([3, 2, 3, 1, 2])
-                    with hcol1:
-                        st.markdown(
-                            f"<div style='background-color: #FFF8DC; padding: 15px; border-radius: 10px; text-align: center; font-size: 32px;'>{emoji_group_1}</div>",
-                            unsafe_allow_html=True
-                        )
-                    with hcol2:
-                        hint_op_in = st.selectbox("기호 선택", ["선택", "+", "-"], key=f"m_hint_op_{q_idx}")
-                    with hcol3:
-                        st.markdown(
-                            f"<div style='background-color: #FFF8DC; padding: 15px; border-radius: 10px; text-align: center; font-size: 32px;'>{emoji_group_2}</div>",
-                            unsafe_allow_html=True
-                        )
-                    with hcol4:
-                        st.markdown("<h2 style='text-align: center; margin-top: 15px;'>=</h2>", unsafe_allow_html=True)
-                    with hcol5:
-                        hint_ans_in = st.text_input("정답 입력", key=f"m_hint_ans_{q_idx}")
+                    if prob["op"] == "×":
+                        st.write(f"**{prob['n1']}개씩 {prob['n2']}묶음** 그림을 세어 보고, 아래 **기호(`×`)**와 **정답**을 채워도 정답으로 인정돼요!")
+                        group_str = "".join([prob["e1"]] * prob["n1"])
+                        bundled_visual = " &nbsp;|&nbsp; ".join([group_str] * prob["n2"])
+                        
+                        hcol1, hcol2, hcol3, hcol4 = st.columns([4.5, 2, 1, 2])
+                        with hcol1:
+                            st.markdown(
+                                f"<div style='background-color: #FFF8DC; padding: 15px; border-radius: 10px; text-align: center; font-size: 28px;'>{bundled_visual}</div>",
+                                unsafe_allow_html=True
+                            )
+                        with hcol2:
+                            hint_op_in = st.selectbox("기호 선택", op_choices, key=f"m_hint_op_{q_idx}")
+                        with hcol3:
+                            st.markdown("<h2 style='text-align: center; margin-top: 15px;'>=</h2>", unsafe_allow_html=True)
+                        with hcol4:
+                            hint_ans_in = st.text_input("정답 입력", key=f"m_hint_ans_{q_idx}")
+                    else:
+                        st.write("그림의 개수를 직접 세어 보고, **그림 사이의 기호(+, -)**와 **등호(=) 옆 정답**을 채워도 정답으로 인정돼요!")
+                        emoji_group_1 = " ".join([prob["e1"]] * prob["n1"])
+                        emoji_group_2 = " ".join([prob["e2"]] * prob["n2"])
+                        
+                        hcol1, hcol2, hcol3, hcol4, hcol5 = st.columns([3, 2, 3, 1, 2])
+                        with hcol1:
+                            st.markdown(
+                                f"<div style='background-color: #FFF8DC; padding: 15px; border-radius: 10px; text-align: center; font-size: 32px;'>{emoji_group_1}</div>",
+                                unsafe_allow_html=True
+                            )
+                        with hcol2:
+                            hint_op_in = st.selectbox("기호 선택", op_choices, key=f"m_hint_op_{q_idx}")
+                        with hcol3:
+                            st.markdown(
+                                f"<div style='background-color: #FFF8DC; padding: 15px; border-radius: 10px; text-align: center; font-size: 32px;'>{emoji_group_2}</div>",
+                                unsafe_allow_html=True
+                            )
+                        with hcol4:
+                            st.markdown("<h2 style='text-align: center; margin-top: 15px;'>=</h2>", unsafe_allow_html=True)
+                        with hcol5:
+                            hint_ans_in = st.text_input("정답 입력", key=f"m_hint_ans_{q_idx}")
                 
                 st.write("")
                 
                 if st.session_state.m2_solved:
                     st.balloons()
                     st.success(f"🎉 참 잘했어요! **{prob['n1']} {prob['op']} {prob['n2']} = {prob['ans']}**, 정확하게 풀었네요!")
-                    if st.button("➡️ 다음 문제 풀기", type="primary", use_container_width=True):
-                        st.session_state.m2_prob = generate_word_problem(exclude_text=prob["text"])
+                    if st.button("➡️ 다음 문제 풀기", type="primary", use_container_width=True, key="next_m2_btn"):
+                        st.session_state.m2_prob = generate_word_problem(selected_math_grade, exclude_text=prob["text"])
                         st.session_state.m2_show_hint = False
                         st.session_state.m2_solved = False
                         st.session_state.m2_q_count += 1
@@ -1555,18 +1796,20 @@ if mode == "학생용":
                             if hint_filled:
                                 recorded_ans = f"[그림 힌트] {hint_op_in} {hint_ans_in.strip()}"
                                 if hint_op_in == "선택" or hint_ans_in.strip() == "":
-                                    feedback_msg = "💡 그림 힌트의 **기호(+, -)**와 **정답** 칸을 모두 채워주세요!"
+                                    feedback_msg = "💡 그림 힌트의 **기호**와 **정답** 칸을 모두 채워주세요!"
                                 elif not hint_ans_in.strip().isdigit():
                                     feedback_msg = "💡 정답 칸에는 숫자만 입력해 주세요!"
                                 elif hint_op_in != prob["op"]:
-                                    err_category = "연산 기호(+/-) 오류"
+                                    err_category = "연산 기호(+/-/×) 오류"
                                     if prob["op"] == "+":
-                                        feedback_msg = "💡 모두 합하면 몇 개인지 묻는 문제예요. 더하기(+) 기호를 선택해 볼까요?"
+                                        feedback_msg = "💡 모두 합하면 몇 개인지 묻는 문제예요. 더하기(`+`) 기호를 선택해 볼까요?"
+                                    elif prob["op"] == "-":
+                                        feedback_msg = "💡 먹거나 주어서 줄어들거나 차이를 묻는 문제예요. 빼기(`-`) 기호를 선택해 볼까요?"
                                     else:
-                                        feedback_msg = "💡 먹거나 주어서 줄어들거나 차이를 묻는 문제예요. 빼기(-) 기호를 선택해 볼까요?"
+                                        feedback_msg = "💡 같은 수만큼 여러 묶음이 있는 문제예요. 곱하기(`×`) 기호를 선택해 볼까요?"
                                 elif int(hint_ans_in.strip()) != prob["ans"]:
-                                    err_category = "수 세기·계산 오류"
-                                    feedback_msg = "💡 기호는 정확하게 골랐어요! 위의 그림 개수를 손가락으로 하나씩 짚어가며 다시 세어볼까요?"
+                                    err_category = "곱셈구구·계산 오류" if prob["op"] == "×" else "수 세기·계산 오류"
+                                    feedback_msg = "💡 기호는 정확하게 골랐어요! 위의 그림 개수를 묶음별로 다시 세어볼까요?"
                                 else:
                                     is_correct = True
                             
@@ -1583,20 +1826,25 @@ if mode == "학생용":
                                     u_ans = int(ans_in.strip())
                                     
                                     nums_ok = ((u_n1 == prob["n1"] and u_n2 == prob["n2"]) or
-                                               (prob["op"] == "+" and u_n1 == prob["n2"] and u_n2 == prob["n1"]))
+                                               (prob["op"] in ["+", "×"] and u_n1 == prob["n2"] and u_n2 == prob["n1"]))
                                     
                                     if not nums_ok:
                                         err_category = "문장제 숫자 추출 오류"
                                         feedback_msg = "💡 문제에 나온 두 숫자를 다시 한번 잘 살펴볼까요? 필요하다면 아래 **'힌트 보기'** 버튼을 눌러보세요!"
                                     elif op_in != prob["op"]:
-                                        err_category = "연산 기호(+/-) 오류"
+                                        err_category = "연산 기호(+/-/×) 오류"
                                         if prob["op"] == "+":
                                             feedback_msg = "💡 숫자는 잘 찾았어요! 모두 합하는 문제이니 **더하기(+)** 기호를 선택해 볼까요?"
-                                        else:
+                                        elif prob["op"] == "-":
                                             feedback_msg = "💡 숫자는 잘 찾았어요! 줄어들거나 차이를 구하는 문제이니 **빼기(-)** 기호를 선택해 볼까요?"
+                                        else:
+                                            feedback_msg = "💡 숫자는 잘 찾았어요! 같은 수씩 몇 묶음인지 구하는 문제이니 **곱하기(×)** 기호를 선택해 볼까요?"
                                     elif u_ans != prob["ans"]:
-                                        err_category = "수 세기·계산 오류"
-                                        feedback_msg = "💡 식은 아주 잘 세웠어요! 계산 결과만 다시 한번 확인해 볼까요? 아래 **'힌트 보기'**를 누르면 그림으로 세어볼 수 있어요!"
+                                        err_category = "곱셈구구·계산 오류" if prob["op"] == "×" else "수 세기·계산 오류"
+                                        if prob["op"] == "×":
+                                            feedback_msg = f"💡 곱셈식은 잘 세웠어요! **{prob['n1']}단 곱셈구구**를 차근차근 외워 보거나 아래 **'힌트 보기'**를 눌러 묶음을 세어볼까요?"
+                                        else:
+                                            feedback_msg = "💡 식은 아주 잘 세웠어요! 계산 결과만 다시 한번 확인해 볼까요? 아래 **'힌트 보기'**를 누르면 그림으로 세어볼 수 있어요!"
                                     else:
                                         is_correct = True
                             
@@ -1611,9 +1859,193 @@ if mode == "학생용":
                     
                     st.write("")
                     if st.button("🔄 다른 문제로 바꾸기", key="skip_m2_btn"):
-                        st.session_state.m2_prob = generate_word_problem(exclude_text=prob["text"])
+                        st.session_state.m2_prob = generate_word_problem(selected_math_grade, exclude_text=prob["text"])
                         st.session_state.m2_show_hint = False
                         st.session_state.m2_q_count += 1
+                        st.rerun()
+
+            # ------------------------------------------
+            # [수학 3] 숫자 읽기 (새 탭: 한자어·고유어 수 읽기 + 자릿수별 색상 피드백 + 힌트 + TTS)
+            # ------------------------------------------
+            elif math_choice == "3. 숫자 읽기":
+                st.subheader("3. 숫자 읽기")
+                
+                target_num = st.session_state.m3_num
+                m3_idx = st.session_state.m3_q_count
+                sino_ans, native_ans = format_full_readings(target_num)
+                places_info = get_place_readings(target_num)
+                
+                if target_num < 100:
+                    st.write("숫자를 한글로 읽는 **두 가지 방법**을 모두 익혀보자! (띄어쓰기를 해도 정답으로 인정돼요)")
+                else:
+                    st.write("세 자리·네 자리 수를 **천, 백, 십, 일** 자릿수에 맞게 한글로 읽어보자! (`0`이 있는 자리는 읽지 않아요)")
+                
+                # 큰 숫자 카드
+                st.markdown(
+                    f"<div style='background-color: #F8FAFC; border: 2px solid #CBD5E1; border-radius: 16px; padding: 18px; margin: 10px 0;'>"
+                    f"<h1 style='text-align: center; font-size: 88px; margin: 0; color: #0F172A; letter-spacing: 6px;'>{target_num}</h1>"
+                    f"</div>",
+                    unsafe_allow_html=True
+                )
+                
+                # 🔊 음성 듣기 & 💡 힌트 보기 버튼 바
+                if target_num < 100:
+                    b1, b2, b3 = st.columns(3)
+                    with b1:
+                        if st.button("🔊 읽기 1 소리 듣기 (일, 이, 삼...)", key=f"m3_tts1_{m3_idx}", use_container_width=True):
+                            st.session_state.m3_tts_used = True
+                            play_tts_audio(sino_ans, speed=0.82)
+                    with b2:
+                        if st.button("🔊 읽기 2 소리 듣기 (하나, 둘, 셋...)", key=f"m3_tts2_{m3_idx}", use_container_width=True):
+                            st.session_state.m3_tts_used = True
+                            play_tts_audio(native_ans, speed=0.82)
+                    with b3:
+                        hint_btn_lbl = "🙈 힌트 숨기기" if st.session_state.m3_show_hint else "💡 힌트 보기 (자릿수 쪼개기)"
+                        if st.button(hint_btn_lbl, key=f"m3_hint_btn_{m3_idx}", use_container_width=True):
+                            st.session_state.m3_show_hint = not st.session_state.m3_show_hint
+                            st.rerun()
+                else:
+                    b1, b2 = st.columns(2)
+                    with b1:
+                        if st.button("🔊 숫자 소리 들어보기", key=f"m3_tts1_{m3_idx}", use_container_width=True):
+                            st.session_state.m3_tts_used = True
+                            play_tts_audio(sino_ans, speed=0.82)
+                    with b2:
+                        hint_btn_lbl = "🙈 힌트 숨기기" if st.session_state.m3_show_hint else "💡 힌트 보기 (자릿수 쪼개기)"
+                        if st.button(hint_btn_lbl, key=f"m3_hint_btn_{m3_idx}", use_container_width=True):
+                            st.session_state.m3_show_hint = not st.session_state.m3_show_hint
+                            st.rerun()
+                
+                # 💡 자릿수 쪼개기 힌트 카드
+                if st.session_state.m3_show_hint:
+                    palette = {
+                        "천의 자리": ("#F3E8FF", "#7E22CE"),
+                        "백의 자리": ("#DBEAFE", "#1D4ED8"),
+                        "십의 자리": ("#FEF3C7", "#B45309"),
+                        "일의 자리": ("#DCFCE7", "#15803D"),
+                    }
+                    cols_hint = st.columns(len(places_info))
+                    for col_h, p in zip(cols_hint, places_info):
+                        bg_c, fg_c = palette.get(p["label"], ("#F1F5F9", "#334155"))
+                        sub_line = f"읽기 1: <b>{p['sino']}</b>" + (f"<br>읽기 2: <b>{p['native']}</b>" if p["native"] else "")
+                        with col_h:
+                            st.markdown(
+                                f"<div style='background-color: {bg_c}; border-radius: 12px; padding: 12px; text-align: center; color: {fg_c};'>"
+                                f"<div style='font-size: 13px; font-weight: 700;'>{p['label']}</div>"
+                                f"<div style='font-size: 26px; font-weight: 800; margin: 4px 0;'>{p['val']}</div>"
+                                f"<div style='font-size: 15px;'>{sub_line}</div>"
+                                f"</div>",
+                                unsafe_allow_html=True
+                            )
+                    st.write("")
+                
+                st.write("")
+                
+                # 입력칸 구성 (100 미만: 2가지 읽기 입력칸 / 100 이상: 1가지 읽기 입력칸)
+                if target_num < 100:
+                    in_c1, in_c2 = st.columns(2)
+                    with in_c1:
+                        read_in_1 = st.text_input(
+                            "✍️ 읽기 방법 1 (일, 이, 삼... 읽기)",
+                            placeholder="예: 구십오",
+                            key=f"m3_in1_{m3_idx}"
+                        )
+                    with in_c2:
+                        read_in_2 = st.text_input(
+                            "✍️ 읽기 방법 2 (하나, 둘, 셋... 읽기)",
+                            placeholder="예: 아흔다섯 (또는 아흔 다섯)",
+                            key=f"m3_in2_{m3_idx}"
+                        )
+                else:
+                    read_in_1 = st.text_input(
+                        "✍️ 한글로 숫자 읽기 (천, 백, 십, 일)",
+                        placeholder="예: 삼백사십오 / 이천사십",
+                        key=f"m3_in1_{m3_idx}"
+                    )
+                    read_in_2 = ""
+                
+                if st.session_state.m3_solved:
+                    st.balloons()
+                    if target_num < 100:
+                        st.success(f"🎉 참 잘했어요! **{target_num}**은(는) **{sino_ans}**, **{native_ans}** 두 가지 방법으로 모두 정확히 읽었어요!")
+                    else:
+                        st.success(f"🎉 참 잘했어요! **{target_num}**을(를) **{sino_ans}**(으)로 정확하게 읽었어요!")
+                    
+                    if st.button("➡️ 다음 숫자 읽기", type="primary", use_container_width=True, key="next_m3_btn"):
+                        st.session_state.m3_num = generate_read_number(selected_math_grade, exclude_num=target_num)
+                        st.session_state.m3_show_hint = False
+                        st.session_state.m3_tts_used = False
+                        st.session_state.m3_solved = False
+                        st.session_state.m3_q_count += 1
+                        st.rerun()
+                else:
+                    if st.button("정답 확인하기", key="math_btn_3", type="primary"):
+                        if target_num < 100:
+                            r1 = read_in_1.strip()
+                            r2 = read_in_2.strip()
+                            if r1 == "" or r2 == "":
+                                st.warning("읽기 방법 1과 읽기 방법 2 빈칸을 모두 채워 주세요! (예: 구십오 / 아흔다섯)")
+                            else:
+                                c1 = r1.replace(" ", "")
+                                c2 = r2.replace(" ", "")
+                                # 두 칸에 각각 한자어·고유어 읽기를 바르게 적었는지 확인 (순서 바꿔 입력한 경우도 허용)
+                                if {c1, c2} == {sino_ans, native_ans}:
+                                    log_attempt("수학", "숫자 읽기", str(target_num), f"{r1} / {r2}", True, "없음", hint_used=st.session_state.m3_show_hint, tts_used=st.session_state.m3_tts_used)
+                                    st.session_state.m3_solved = True
+                                    st.rerun()
+                                else:
+                                    ok1, wrong1, html1 = diagnose_reading_attempt(target_num, r1, "sino")
+                                    ok2, wrong2, html2 = diagnose_reading_attempt(target_num, r2, "native")
+                                    
+                                    all_wrong = list(dict.fromkeys(wrong1 + wrong2))
+                                    if "십의 자리" in all_wrong and "일의 자리" in all_wrong:
+                                        err_summary = "십의 자리와 일의 자리를 둘 다 잘못 읽었어요!"
+                                        err_cat = "십의 자리·일의 자리 읽기 오류"
+                                    elif "십의 자리" in all_wrong:
+                                        err_summary = "십의 자리를 잘못 읽었어요!"
+                                        err_cat = "십의 자리 읽기 오류"
+                                    elif "일의 자리" in all_wrong:
+                                        err_summary = "일의 자리를 잘못 읽었어요!"
+                                        err_cat = "일의 자리 읽기 오류"
+                                    else:
+                                        err_summary = "자릿수에 맞게 다시 읽어볼까요?"
+                                        err_cat = "숫자 읽기 오류"
+                                    
+                                    log_attempt("수학", "숫자 읽기", str(target_num), f"{r1} / {r2}", False, err_cat, hint_used=st.session_state.m3_show_hint, tts_used=st.session_state.m3_tts_used)
+                                    st.error(f"💡 **{err_summary}** 아래 자릿수별 색깔 표시를 확인해 보세요!")
+                                    
+                                    if not ok1:
+                                        st.markdown(f"<div style='background:#FEF2F2; padding:10px 14px; border-radius:10px; margin-bottom:6px;'><b>읽기 1 분석:</b> {html1}</div>", unsafe_allow_html=True)
+                                    else:
+                                        st.markdown(f"<div style='background:#F0FDF4; padding:10px 14px; border-radius:10px; margin-bottom:6px; color:#16A34A;'><b>✔ 읽기 1({r1})은 정확해요!</b></div>", unsafe_allow_html=True)
+                                        
+                                    if not ok2:
+                                        st.markdown(f"<div style='background:#FEF2F2; padding:10px 14px; border-radius:10px;'><b>읽기 2 분석:</b> {html2}</div>", unsafe_allow_html=True)
+                                    else:
+                                        st.markdown(f"<div style='background:#F0FDF4; padding:10px 14px; border-radius:10px; color:#16A34A;'><b>✔ 읽기 2({r2})는 정확해요!</b></div>", unsafe_allow_html=True)
+                        else:
+                            r1 = read_in_1.strip()
+                            if r1 == "":
+                                st.warning("숫자를 한글로 읽어서 입력해 주세요!")
+                            else:
+                                ok1, wrong1, html1 = diagnose_reading_attempt(target_num, r1, "sino")
+                                if ok1:
+                                    log_attempt("수학", "숫자 읽기", str(target_num), r1, True, "없음", hint_used=st.session_state.m3_show_hint, tts_used=st.session_state.m3_tts_used)
+                                    st.session_state.m3_solved = True
+                                    st.rerun()
+                                else:
+                                    wrong_str = ", ".join(wrong1) if wrong1 else "자릿수"
+                                    err_cat = f"{wrong1[0]} 읽기 오류" if len(wrong1) == 1 else "다중 자릿수 읽기 오류"
+                                    log_attempt("수학", "숫자 읽기", str(target_num), r1, False, err_cat, hint_used=st.session_state.m3_show_hint, tts_used=st.session_state.m3_tts_used)
+                                    st.error(f"💡 **{wrong_str}** 부분을 잘못 읽었어요! 아래 색깔 표시를 확인해 보세요!")
+                                    st.markdown(f"<div style='background:#FEF2F2; padding:10px 14px; border-radius:10px;'><b>자릿수별 분석:</b> {html1}</div>", unsafe_allow_html=True)
+                    
+                    st.write("")
+                    if st.button("🔄 다른 숫자로 바꾸기", key="skip_m3_btn"):
+                        st.session_state.m3_num = generate_read_number(selected_math_grade, exclude_num=target_num)
+                        st.session_state.m3_show_hint = False
+                        st.session_state.m3_tts_used = False
+                        st.session_state.m3_q_count += 1
                         st.rerun()
 
 # ==========================================
@@ -1772,14 +2204,16 @@ elif mode == "교사용":
             hint_used_cnt = len(math_df[math_df["힌트 사용"] != "미사용"])
             if len(math_errors) > 0:
                 top_math_err = math_errors["오류 유형"].value_counts().idxmax()
-                if "자릿수" in top_math_err or "십의 자리" in top_math_err:
-                    st.warning(f"**[수학 집중 지도: {top_math_err}]**\n\n수의 자릿값 개념보다 개별 숫자의 크기(`9 > 1`)만 보고 판단하는 오류가 나타납니다. 십 모형(10개 묶음)과 낱개 모형을 나란히 놓고 비교하는 구체물 활동을 병행해 주세요.")
+                if "자릿수" in top_math_err or "읽기 오류" in top_math_err:
+                    st.warning(f"**[수학 집중 지도: {top_math_err}]**\n\n자릿값(천·백·십·일의 자리) 개념과 수 읽기 연결에 어려움이 보입니다. 수 모형(천·백·십·일 모형)으로 자릿수마다 쪼개어 읽는 연습을 병행해 주세요.")
+                elif "곱셈구구" in top_math_err:
+                    st.warning(f"**[수학 집중 지도: {top_math_err}]**\n\n묶어 세기와 곱셈구구 연결에 오류가 나타납니다. 그림 힌트에서 같은 개수씩 묶어 뛰어 세는 활동부터 단계적으로 지도해 주세요.")
                 elif "연산 기호" in top_math_err:
-                    st.warning(f"**[수학 집중 지도: {top_math_err}]**\n\n문장제 속 상황을 덧셈(`+`)과 뺄셈(`-`) 기호로 연결하는 데 혼동이 있습니다. '모두', '더 왔습니다'와 '먹었습니다', '남은' 같은 핵심 어휘에 동그라미 치며 식을 세우도록 지도해 주세요.")
+                    st.warning(f"**[수학 집중 지도: {top_math_err}]**\n\n문장제 속 상황을 덧셈(`+`), 뺄셈(`-`), 곱셈(`×`) 기호로 연결하는 데 혼동이 있습니다. '모두', '남은', '~씩 몇 묶음' 같은 핵심 어휘에 표시하며 식을 세우도록 지도해 주세요.")
                 else:
-                    st.warning(f"**[수학 집중 지도: {top_math_err}]**\n\n식은 바르게 세웠으나 수 세기 과정에서 일대일 대응 오류가 발생합니다. 현재 그림 힌트를 **{hint_used_cnt}회** 활용했으므로, 화면 속 그림을 하나씩 짚으며 세는 연습을 충분히 제공해 주세요.")
+                    st.warning(f"**[수학 집중 지도: {top_math_err}]**\n\n문장제 속 수의 크기를 비교하거나 식을 세우는 과정에서 오류가 발생했습니다. 현재 도움 기능을 **{hint_used_cnt}회** 활용했으므로, 자릿수·그림 힌트를 통해 구체적으로 확인하도록 지도해 주세요.")
             elif len(math_df) > 0:
-                st.info(f"**[수학 지도 안내]** 수 크기 비교 및 문장제 식 세우기를 안정적으로 수행하고 있습니다. (도움 기능 활용: {hint_used_cnt}회)")
+                st.info(f"**[수학 지도 안내]** 수 크기 비교, 문장제 식 세우기 및 숫자 읽기를 안정적으로 수행하고 있습니다. (도움 기능 활용: {hint_used_cnt}회)")
             else:
                 st.info("**[수학 지도 안내]** 수학 학습 기록이 쌓이면 맞춤형 지도 방안이 표시됩니다.")
                 
