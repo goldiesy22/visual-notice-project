@@ -1,529 +1,744 @@
 import streamlit as st
-import google.generativeai as genai
-from PIL import Image
-import os
-import json
+import streamlit.components.v1 as components
+from openai import OpenAI
+from collections import Counter
+from datetime import datetime, timezone, timedelta
+from difflib import SequenceMatcher
+import pandas as pd
+import tempfile
+import inspect
 import base64
-from gtts import gTTS  # 🔊 TTS 기능을 위해 추가
-import io              # 🔊 오디오 파일 처리를 위해 추가
+import struct
+import wave
+import math
+import os
+import re
+import io
+import random
+
+# 💡 한국 표준시(KST, UTC+9) 설정
+KST = timezone(timedelta(hours=9))
+
+def get_kst_now():
+    return datetime.now(KST)
+
+# 💡 깃허브 유출 방지: Secrets에서 키를 가져오며 앞뒤 공백/줄바꿈 자동 제거
+API_KEY = st.secrets["OPENAI_API_KEY"].strip()
+client = OpenAI(api_key=API_KEY)
+
+st.set_page_config(page_title="맞춤형 기초학력 지원 앱", layout="wide")
 
 # ==========================================
-# 1. 설정 (Configuration)
+# 0. 커스텀 녹음기 (1초 지연 빨간불 점등 + 실시간 음파 파형)
 # ==========================================
+RECORDER_HTML = """<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<style>
+  * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Malgun Gothic", sans-serif; }
+  body { margin: 0; padding: 6px 2px; background: transparent; }
+  .rec-card {
+    border: 2px solid #E2E8F0;
+    border-radius: 16px;
+    padding: 14px 18px;
+    background: #FFFFFF;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+    transition: border-color 0.25s ease, background-color 0.25s ease;
+  }
+  .rec-card.warming { border-color: #F59E0B; background: #FFFBEB; }
+  .rec-card.recording { border-color: #EF4444; background: #FEF2F2; }
+  .top-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 10px;
+  }
+  .status-wrap { display: flex; align-items: center; gap: 10px; }
+  .led {
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: #CBD5E1;
+    flex-shrink: 0;
+  }
+  .led.warming {
+    background: #F59E0B;
+    box-shadow: 0 0 8px rgba(245, 158, 11, 0.7);
+  }
+  .led.recording {
+    background: #EF4444;
+    box-shadow: 0 0 12px rgba(239, 68, 68, 0.9);
+    animation: pulse 1s infinite;
+  }
+  @keyframes pulse {
+    0% { transform: scale(1); opacity: 1; }
+    50% { transform: scale(1.25); opacity: 0.75; }
+    100% { transform: scale(1); opacity: 1; }
+  }
+  .status-text { font-size: 15px; font-weight: 700; color: #334155; }
+  .status-text.warming { color: #B45309; }
+  .status-text.recording { color: #DC2626; }
+  .btn-rec {
+    border: none;
+    border-radius: 12px;
+    padding: 10px 18px;
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+    color: #FFFFFF;
+    background: #2563EB;
+    transition: transform 0.1s ease, background 0.2s ease;
+  }
+  .btn-rec:hover { background: #1D4ED8; }
+  .btn-rec:active { transform: scale(0.98); }
+  .btn-rec.warming { background: #D97706; }
+  .btn-rec.recording { background: #DC2626; }
+  .btn-rec.recording:hover { background: #B91C1C; }
+  canvas {
+    width: 100%;
+    height: 76px;
+    display: block;
+    border-radius: 10px;
+    background: #F8FAFC;
+    border: 1px solid #E2E8F0;
+  }
+  .err-msg { color: #DC2626; font-size: 13px; margin-top: 6px; display: none; }
+</style>
+</head>
+<body>
+<div class="rec-card" id="card">
+  <div class="top-row">
+    <div class="status-wrap">
+      <div class="led" id="led"></div>
+      <div class="status-text" id="statusText">버튼을 누르면 1초 뒤 빨간 불이 켜져요</div>
+    </div>
+    <button class="btn-rec" id="actionBtn" type="button">🎤 눌러서 녹음 시작하기</button>
+  </div>
+  <canvas id="waveCanvas" width="760" height="76"></canvas>
+  <div class="err-msg" id="errMsg"></div>
+</div>
 
-# ⚠️ API 키 설정
-if "GOOGLE_API_KEY" in st.secrets:
-    GOOGLE_API_KEY = st.secrets["GOOGLE_API_KEY"]
-else:
-    st.error("🚨 API 키가 없습니다! Streamlit 웹사이트의 'Secrets' 설정을 확인해주세요.")
-    st.stop()
+<script>
+  function sendToStreamlit(type, data) {
+    window.parent.postMessage(Object.assign({ isStreamlitMessage: true, type: type }, data), "*");
+  }
+  function setFrameHeight() {
+    sendToStreamlit("streamlit:setFrameHeight", { height: document.body.scrollHeight + 8 });
+  }
+  window.addEventListener("message", function(event) {
+    if (event.data && event.data.type === "streamlit:render") {
+      setFrameHeight();
+    }
+  });
+  sendToStreamlit("streamlit:componentReady", { apiVersion: 1 });
+  setTimeout(setFrameHeight, 80);
 
-genai.configure(api_key=GOOGLE_API_KEY)
+  const card = document.getElementById("card");
+  const led = document.getElementById("led");
+  const statusText = document.getElementById("statusText");
+  const actionBtn = document.getElementById("actionBtn");
+  const errMsg = document.getElementById("errMsg");
+  const canvas = document.getElementById("waveCanvas");
+  const ctx = canvas.getContext("2d");
 
-# 🚨 [모델] latest 버전 유지
-model = genai.GenerativeModel('gemini-flash-latest')
+  let state = "idle";
+  let audioCtx = null;
+  let mediaStream = null;
+  let analyser = null;
+  let processor = null;
+  let pcmChunks = [];
+  let inputSampleRate = 44100;
+  let warmTimer = null;
+  let secTimer = null;
+  let elapsedSec = 0;
+  let animId = null;
 
-ASSETS_DIR = "assets"
+  function drawIdleWave() {
+    const w = canvas.width;
+    const h = canvas.height;
+    ctx.clearRect(0, 0, w, h);
+    ctx.strokeStyle = "#CBD5E1";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(16, h / 2);
+    ctx.lineTo(w - 16, h / 2);
+    ctx.stroke();
+  }
+  drawIdleWave();
 
-# 페이지 설정
-st.set_page_config(page_title="모두의 알림장", page_icon="🏫", layout="wide")
+  function drawLiveWave() {
+    if (state === "idle" || !analyser) return;
+    animId = requestAnimationFrame(drawLiveWave);
 
-# 👇 [PWA 설정] 앱 모드
-st.markdown("""
-    <style>
-        body { -webkit-user-select: none; -moz-user-select: none; -ms-user-select: none; user-select: none; }
-    </style>
-    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=0">
-    <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="mobile-web-app-capable" content="yes">
-""", unsafe_allow_html=True)
+    const w = canvas.width;
+    const h = canvas.height;
+    const bufferLength = analyser.fftSize;
+    const dataArray = new Uint8Array(bufferLength);
+    analyser.getByteTimeDomainData(dataArray);
 
-# ==========================================
-# 2. 스타일 설정 (CSS)
-# ==========================================
-st.markdown("""
-    <style>
-        html, body, [class*="st-"] { font-size: 22px !important; }
-        
-        div.stButton > button, 
-        button[kind="primary"],
-        div[data-testid="stCameraInput"] button {
-            background-color: #007BFF !important; 
-            color: white !important;
-            border: none !important; 
-            font-weight: bold !important; 
-            font-size: 20px !important; 
-            padding: 10px 20px !important; 
-            border-radius: 8px !important;
+    ctx.clearRect(0, 0, w, h);
+
+    ctx.strokeStyle = "#E2E8F0";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(0, h / 2);
+    ctx.lineTo(w, h / 2);
+    ctx.stroke();
+
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = (state === "recording") ? "#EF4444" : "#F59E0B";
+    ctx.beginPath();
+
+    const sliceWidth = w / bufferLength;
+    let x = 0;
+    for (let i = 0; i < bufferLength; i++) {
+      const v = dataArray[i] / 128.0;
+      const y = (v * h) / 2;
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+      x += sliceWidth;
+    }
+    ctx.lineTo(w, h / 2);
+    ctx.stroke();
+  }
+
+  function downsampleBuffer(buffer, sampleRate, outRate) {
+    if (outRate >= sampleRate) return buffer;
+    const ratio = sampleRate / outRate;
+    const newLength = Math.round(buffer.length / ratio);
+    const result = new Float32Array(newLength);
+    let offsetResult = 0;
+    let offsetBuffer = 0;
+    while (offsetResult < result.length) {
+      const nextOffsetBuffer = Math.round((offsetResult + 1) * ratio);
+      let accum = 0, count = 0;
+      for (let i = offsetBuffer; i < nextOffsetBuffer && i < buffer.length; i++) {
+        accum += buffer[i];
+        count++;
+      }
+      result[offsetResult] = count > 0 ? accum / count : 0;
+      offsetResult++;
+      offsetBuffer = nextOffsetBuffer;
+    }
+    return result;
+  }
+
+  function encodeWAV(samples, sampleRate) {
+    const buffer = new ArrayBuffer(44 + samples.length * 2);
+    const view = new DataView(buffer);
+    function writeString(offset, str) {
+      for (let i = 0; i < str.length; i++) view.setUint8(offset + i, str.charCodeAt(i));
+    }
+    writeString(0, "RIFF");
+    view.setUint32(4, 36 + samples.length * 2, true);
+    writeString(8, "WAVE");
+    writeString(12, "fmt ");
+    view.setUint32(16, 16, true);
+    view.setUint16(20, 1, true);
+    view.setUint16(22, 1, true);
+    view.setUint32(24, sampleRate, true);
+    view.setUint32(28, sampleRate * 2, true);
+    view.setUint16(32, 2, true);
+    view.setUint16(34, 16, true);
+    writeString(36, "data");
+    view.setUint32(40, samples.length * 2, true);
+
+    let offset = 44;
+    for (let i = 0; i < samples.length; i++, offset += 2) {
+      const s = Math.max(-1, Math.min(1, samples[i]));
+      view.setInt16(offset, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
+    }
+    return buffer;
+  }
+
+  function arrayBufferToBase64(buffer) {
+    let binary = "";
+    const bytes = new Uint8Array(buffer);
+    const chunk = 0x8000;
+    for (let i = 0; i < bytes.length; i += chunk) {
+      binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+    }
+    return btoa(binary);
+  }
+
+  async function startRecording() {
+    errMsg.style.display = "none";
+    try {
+      mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+      audioCtx = new AudioContextClass();
+      inputSampleRate = audioCtx.sampleRate;
+
+      const source = audioCtx.createMediaStreamSource(mediaStream);
+      analyser = audioCtx.createAnalyser();
+      analyser.fftSize = 1024;
+      analyser.smoothingTimeConstant = 0.8;
+
+      processor = audioCtx.createScriptProcessor(4096, 1, 1);
+      pcmChunks = [];
+
+      processor.onaudioprocess = function(e) {
+        if (state === "warming" || state === "recording") {
+          const channelData = e.inputBuffer.getChannelData(0);
+          pcmChunks.push(new Float32Array(channelData));
         }
-        div.stButton > button:hover {
-            background-color: #0056b3 !important; 
-        }
+      };
 
-        [data-testid="stFileUploader"] section[data-testid="stFileUploaderDropzone"] > div > div > small {
-            display: none !important;
-        }
+      source.connect(analyser);
+      analyser.connect(processor);
+      processor.connect(audioCtx.destination);
 
-        .subtitle-text {
-            text-align: center; 
-            color: #555; 
-            margin-top: 0px; 
-            margin-bottom: 20px;
-            font-weight: bold; 
-            line-height: 1.5;
-        }
-        .subtitle-eng {
-            font-size: 1.0em; 
-            color: #555;        
-            display: block;     
-            margin-top: 5px;  
-        }
+      state = "warming";
+      card.className = "rec-card warming";
+      led.className = "led warming";
+      statusText.className = "status-text warming";
+      statusText.textContent = "⏳ 마이크 켜는 중... (1초 뒤 빨간 불이 켜지면 말하세요)";
+      actionBtn.className = "btn-rec warming";
+      actionBtn.textContent = "⏹️ 녹음 취소";
+      drawLiveWave();
 
-        .summary-box {
-            background-color: #F0F7FF; 
-            padding: 25px; 
-            border-radius: 15px; 
-            border: 3px solid #4A90E2; 
-            font-size: 24px; 
-            line-height: 1.8; 
-            color: #333;
-            margin-top: 10px;
-            margin-bottom: 20px;
-        }
+      warmTimer = setTimeout(function() {
+        if (state !== "warming") return;
+        state = "recording";
+        elapsedSec = 0;
+        card.className = "rec-card recording";
+        led.className = "led recording";
+        statusText.className = "status-text recording";
+        statusText.textContent = "🔴 녹음 중! 지금 또박또박 읽어보세요 (0초)";
+        actionBtn.className = "btn-rec recording";
+        actionBtn.textContent = "⏹️ 다 읽었어요 (녹음 끝내기)";
 
-        .icon-row-container {
-            display: flex;
-            flex-wrap: wrap;        
-            gap: 30px;              
-            justify-content: flex-start; 
-            margin-bottom: 20px;
-            padding: 10px 0;
-        }
-        .icon-item-box {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            width: 90px;       
-            flex-shrink: 0;    
-        }
-        .unified-icon {
-            width: 90px !important;  
-            height: 90px !important; 
-            min-width: 90px;          
-            min-height: 90px;        
-            object-fit: contain; 
-            display: block;
-        }
-        .icon-text {
-            text-align: center;
-            font-weight: bold;
-            margin-top: 10px;
-            font-size: 18px;     
-            width: 110px;        
-            word-wrap: break-word; 
-            line-height: 1.3;
-        }
-    </style>
-""", unsafe_allow_html=True)
+        secTimer = setInterval(function() {
+          elapsedSec += 1;
+          statusText.textContent = `🔴 녹음 중! 지금 또박또박 읽어보세요 (${elapsedSec}초)`;
+        }, 1000);
+      }, 1000);
 
-# ==========================================
-# 3. 필수 함수들
-# ==========================================
-if 'custom_input' not in st.session_state:
-    st.session_state['custom_input'] = ''
+    } catch (err) {
+      errMsg.textContent = "⚠️ 마이크 권한을 허용해 주세요: " + err.message;
+      errMsg.style.display = "block";
+      setFrameHeight();
+    }
+  }
 
-def apply_input():
-    st.session_state['custom_input'] = st.session_state.widget_input
+  function stopAndSendRecording() {
+    clearTimeout(warmTimer);
+    clearInterval(secTimer);
+    if (animId) cancelAnimationFrame(animId);
 
-def resize_image_for_speed(image, max_width=800):
+    const prevState = state;
+    state = "idle";
+
+    if (processor) { processor.disconnect(); processor = null; }
+    if (mediaStream) {
+      mediaStream.getTracks().forEach(t => t.stop());
+      mediaStream = null;
+    }
+    if (audioCtx) { audioCtx.close(); audioCtx = null; }
+
+    card.className = "rec-card";
+    led.className = "led";
+    statusText.className = "status-text";
+    actionBtn.className = "btn-rec";
+    actionBtn.textContent = "🎤 눌러서 녹음 시작하기";
+    drawIdleWave();
+
+    if (prevState === "warming" || pcmChunks.length === 0) {
+      statusText.textContent = "빨간 불이 켜진 뒤에 읽고 끝내기 버튼을 눌러주세요!";
+      return;
+    }
+
+    statusText.textContent = "✅ 녹음 완료! AI 선생님이 확인하고 있어요...";
+
+    let totalLen = 0;
+    for (const chunk of pcmChunks) totalLen += chunk.length;
+    const merged = new Float32Array(totalLen);
+    let offset = 0;
+    for (const chunk of pcmChunks) {
+      merged.set(chunk, offset);
+      offset += chunk.length;
+    }
+
+    const downsampled = downsampleBuffer(merged, inputSampleRate, 16000);
+    const wavBuffer = encodeWAV(downsampled, 16000);
+    const b64 = arrayBufferToBase64(wavBuffer);
+
+    sendToStreamlit("streamlit:setComponentValue", {
+      value: { b64: b64, nonce: String(Date.now()) },
+      dataType: "json"
+    });
+  }
+
+  actionBtn.addEventListener("click", function() {
+    if (state === "idle") {
+      startRecording();
+    } else {
+      stopAndSendRecording();
+    }
+  });
+</script>
+</body>
+</html>
+"""
+
+@st.cache_resource
+def get_waveform_recorder_component():
+    comp_dir = os.path.join(tempfile.gettempdir(), "kst_waveform_recorder_v2")
+    os.makedirs(comp_dir, exist_ok=True)
+    index_path = os.path.join(comp_dir, "index.html")
+    with open(index_path, "w", encoding="utf-8") as f:
+        f.write(RECORDER_HTML)
+    return components.declare_component("kst_waveform_recorder_v2", path=comp_dir)
+
+waveform_recorder = get_waveform_recorder_component()
+
+def render_waveform_mic(key: str):
+    """새로운 녹음이 완료되었을 때만 WAV 바이트를 반환"""
+    res = waveform_recorder(key=key, default=None)
+    if isinstance(res, dict) and res.get("b64") and res.get("nonce"):
+        nonce_key = f"_handled_nonce_{key}"
+        if st.session_state.get(nonce_key) != res["nonce"]:
+            st.session_state[nonce_key] = res["nonce"]
+            return base64.b64decode(res["b64"])
+    return None
+
+def count_speech_bursts(wav_bytes: bytes, silence_sec_threshold: float = 0.55) -> int:
+    """녹음된 WAV 파형에서 긴 쉼(무음 구간)으로 나뉜 발화 덩어리 개수를 계산"""
     try:
-        w_percent = (max_width / float(image.size[0]))
-        h_size = int((float(image.size[1]) * float(w_percent)))
-        resized_img = image.resize((max_width, h_size), Image.Resampling.LANCZOS)
-        return resized_img
-    except Exception as e:
-        return image 
-
-def get_image_base64(image_path):
-    with open(image_path, "rb") as img_file:
-        return base64.b64encode(img_file.read()).decode('utf-8')
-
-# 🔊 TTS 언어 코드 매핑 함수
-def get_tts_lang_code(lang_name):
-    lang_map = {
-        '한국어': 'ko', 'Korean': 'ko',
-        '영어': 'en', 'English': 'en',
-        '중국어': 'zh-CN', 'Chinese': 'zh-CN',
-        '베트남어': 'vi', 'Vietnamese': 'vi',
-        '필리핀어': 'tl', 'Tagalog': 'tl', 'Filipino': 'tl',
-        '태국어': 'th', 'Thai': 'th',
-        '일본어': 'ja', 'Japanese': 'ja',
-        '러시아어': 'ru', 'Russian': 'ru',
-        '프랑스어': 'fr', 'France': 'fr',
-        '스페인어': 'es', 'Spain': 'es'
-    }
-    # 매칭되는 게 없으면 기본 영어(en) 설정
-    return lang_map.get(lang_name.split(' ')[0], 'en')
-
-# ==========================================
-# 4. 다국어 UI 사전
-# ==========================================
-ui_lang = {
-    "한국어": {
-        "subtitle": "모든 가정을 위한 스마트 알림장<br><span class='subtitle-eng'>Smart Notice for All Families</span>",
-        "tab_camera": "📸 사진 찍기", "tab_upload": "📂 앨범에서 가져오기", 
-        "cam_label": "알림장이나 안내문을 사진 찍어 주세요", "upload_label": "👇 여기를 눌러 앨범에서 사진을 고르세요",
-        "result_header": "🎨 준비물 그림 확인", "summary_header": "📢 핵심 내용 요약", "trans_btn": "번역문 보기"
-    },
-    "영어": { 
-        "subtitle": "Smart Notice for All Families",
-        "tab_camera": "📸 Take Photo", "tab_upload": "📂 Upload",
-        "cam_label": "Please take a photo of the notice", "upload_label": "Upload Image File",
-        "result_header": "🎨 Supplies Icons", "summary_header": "📢 Summary", "trans_btn": "View Translation"
-    },
-    "중국어": { 
-        "subtitle": "为所有家庭提供的智能通知",
-        "tab_camera": "📸 拍照", "tab_upload": "📂 上传照片",
-        "cam_label": "请拍摄通知单或公告", "upload_label": "上传照片",
-        "result_header": "🎨 准备物品图标", "summary_header": "📢 核心摘要", "trans_btn": "查看翻译"
-    },
-    "베트남어": { 
-        "subtitle": "Thông báo thông minh cho mọi gia đình",
-        "tab_camera": "📸 Chụp ảnh", "tab_upload": "📂 Tải ảnh lên",
-        "cam_label": "Vui lòng chụp ảnh thông báo", "upload_label": "Tải ảnh lên",
-        "result_header": "🎨 Hình ảnh chuẩn bị", "summary_header": "📢 Tóm tắt nội dung", "trans_btn": "Xem bản dịch"
-    },
-    "필리핀어": { 
-        "subtitle": "Smart Notification para sa Lahat ng Pamilya",
-        "tab_camera": "📸 Kumuha ng litrato", "tab_upload": "📂 I-upload",
-        "cam_label": "Paki-picturan ang notice o anunsyo", "upload_label": "I-upload ang larawan",
-        "result_header": "🎨 Mga Kailangan", "summary_header": "📢 Buod", "trans_btn": "Tingnan ang Salin"
-    },
-    "태국어": { 
-        "subtitle": "การแจ้งเตือนอัจฉริยะสำหรับทุกครอบครัว",
-        "tab_camera": "📸 ถ่ายภาพ", "tab_upload": "📂 อัปโหลด",
-        "cam_label": "กรุณาถ่ายภาพประกาศ", "upload_label": "อัปโหลดรูปภาพ",
-        "result_header": "🎨 สิ่งที่ต้องเตรียม", "summary_header": "📢 สรุป", "trans_btn": "ดูคำแปล"
-    },
-    "일본어": {
-        "subtitle": "すべての家庭のためのスマート連絡帳",
-        "tab_camera": "📸 写真を撮る", "tab_upload": "📂 アルバム",
-        "cam_label": "連絡帳を撮影してください", "upload_label": "写真をアップロード",
-        "result_header": "🎨 持ち物確認", "summary_header": "📢 要約", "trans_btn": "翻訳を見る"
-    },
-    "러시아어": { 
-        "subtitle": "Умные уведомления для всех семей",
-        "tab_camera": "📸 Сделать фото", "tab_upload": "📂 Загрузить",
-        "cam_label": "Сфотографируйте уведомление", "upload_label": "Загрузить фото",
-        "result_header": "🎨 Предметы", "summary_header": "📢 Сводка", "trans_btn": "Посмотреть перевод"
-    },
-    "몽골어": {
-        "subtitle": "Бүх гэр бүлд зориулсан ухаалаг мэдэгдэл",
-        "tab_camera": "📸 Зураг авах", "tab_upload": "📂 Байршуулах",
-        "cam_label": "Мэдэгдлийн зургийг авна уу", "upload_label": "Зураг байршуулах",
-        "result_header": "🎨 Бэлтгэл зүйлс", "summary_header": "📢 Хураангуй", "trans_btn": "Орчуулгыг харах"
-    },
-    "우즈베크어": { 
-        "subtitle": "Barcha oilalar uchun aqlli xabarnoma",
-        "tab_camera": "📸 Rasmga olish", "tab_upload": "📂 Yuklash",
-        "cam_label": "E'lonni rasmga oling", "upload_label": "Rasmni yuklash",
-        "result_header": "🎨 Kerakli narsalar", "summary_header": "📢 Xulosa", "trans_btn": "Tarjimani ko'rish"
-    },
-    "캄보디아어": { 
-        "subtitle": "ការជូនដំណឹងឆ្លាតវៃសម្រាប់គ្រួសារទាំងអស់",
-        "tab_camera": "📸 ថតរូប", "tab_upload": "📂 ផ្ទុកឡើង",
-        "cam_label": "សូមចុចប៊ូតុងកាមេរ៉ាខាងក្រោម", "upload_label": "បញ្ចូលរូបថត",
-        "result_header": "🎨 សម្ភារៈ", "summary_header": "📢 សង្ខេប", "trans_btn": "មើលការបកប្រែ"
-    }
-}
+        with wave.open(io.BytesIO(wav_bytes), "rb") as wf:
+            rate = wf.getframerate()
+            frames = wf.readframes(wf.getnframes())
+            samples = struct.unpack(f"<{len(frames)//2}h", frames)
+            if not samples:
+                return 0
+            
+            win = max(1, int(rate * 0.05))  # 50ms 단위 에너지 측정
+            energies = []
+            for i in range(0, len(samples), win):
+                chunk = samples[i:i+win]
+                rms = math.sqrt(sum(s * s for s in chunk) / len(chunk))
+                energies.append(rms)
+            
+            peak = max(energies) if energies else 0
+            if peak < 250:
+                return 0
+            
+            thresh = max(250.0, peak * 0.14)
+            active = [e > thresh for e in energies]
+            
+            # 첫 발화 시작과 마지막 발화 끝 사이만 분석
+            if not any(active):
+                return 0
+            first_idx = active.index(True)
+            last_idx = len(active) - 1 - active[::-1].index(True)
+            trimmed = active[first_idx:last_idx+1]
+            
+            min_silence_windows = int(silence_sec_threshold / 0.05)
+            bursts = 1
+            silent_run = 0
+            for is_speech in trimmed:
+                if not is_speech:
+                    silent_run += 1
+                else:
+                    if silent_run >= min_silence_windows:
+                        bursts += 1
+                    silent_run = 0
+            return bursts
+    except Exception:
+        return 0
 
 # ==========================================
-# 5. 스마트 UI 매칭 함수
+# 0-2. 음성 자료 지원(TTS 읽어주기) 헬퍼
 # ==========================================
-def get_ui_language(user_input):
-    if not user_input: return ui_lang["한국어"]
-    text = user_input.lower()
-
-    if any(x in text for x in ['china', 'chinese', 'taiwan', '중국', '대만']): return ui_lang["중국어"]
-    if any(x in text for x in ['viet', '베트남']): return ui_lang["베트남어"]
-    if any(x in text for x in ['phil', 'tagalog', '필리핀']): return ui_lang["필리핀어"]
-    if any(x in text for x in ['thai', '태국']): return ui_lang["태국어"]
-    if any(x in text for x in ['japan', '일본']): return ui_lang["일본어"]
-    if any(x in text for x in ['russia', '러시아', 'kazakh']): return ui_lang["러시아어"]
-    if any(x in text for x in ['mongol', '몽골']): return ui_lang["몽골어"]
-    if any(x in text for x in ['uzbek', '우즈벡']): return ui_lang["우즈베크어"]
-    if any(x in text for x in ['cambodia', 'khmer', '캄보디아']): return ui_lang["캄보디아어"]
+def play_tts_audio(text_to_read: str, speed: float = 0.82):
+    """텍스트를 초등 저학년 속도에 맞춰 음성(MP3)으로 변환해 재생"""
+    if "tts_cache" not in st.session_state:
+        st.session_state.tts_cache = {}
     
-    return ui_lang["영어"]
+    cache_key = f"{speed}:{text_to_read}"
+    if cache_key not in st.session_state.tts_cache:
+        with st.spinner("🔊 선생님 목소리를 준비하고 있어요..."):
+            speech = client.audio.speech.create(
+                model="tts-1",
+                voice="nova",
+                input=text_to_read,
+                speed=speed
+            )
+            st.session_state.tts_cache[cache_key] = speech.content
+            
+    audio_bytes = st.session_state.tts_cache[cache_key]
+    if "autoplay" in inspect.signature(st.audio).parameters:
+        st.audio(audio_bytes, format="audio/mp3", autoplay=True)
+    else:
+        st.audio(audio_bytes, format="audio/mp3")
 
 # ==========================================
-# 6. [제목] 상단 배너 이미지 & 타이틀 배치
+# 1. 한 글자 읽기 데이터 (초·중·종성 및 출제 목록)
 # ==========================================
-banner_candidates = ["banner.jpg", "banner.png", "banner.jpeg", "image_2c0b96.jpg"]
-banner_found = False
+CHOSUNG = ['ㄱ', 'ㄲ', 'ㄴ', 'ㄷ', 'ㄸ', 'ㄹ', 'ㅁ', 'ㅂ', 'ㅃ', 'ㅅ', 'ㅆ', 'ㅇ', 'ㅈ', 'ㅉ', 'ㅊ', 'ㅋ', 'ㅌ', 'ㅍ', 'ㅎ']
+JUNGSUNG = ['ㅏ', 'ㅐ', 'ㅑ', 'ㅒ', 'ㅓ', 'ㅔ', 'ㅕ', 'ㅖ', 'ㅗ', 'ㅘ', 'ㅙ', 'ㅚ', 'ㅛ', 'ㅜ', 'ㅝ', 'ㅞ', 'ㅟ', 'ㅠ', 'ㅡ', 'ㅢ', 'ㅣ']
+JONGSUNG = ['', 'ㄱ', 'ㄲ', 'ㄳ', 'ㄴ', 'ㄵ', 'ㄶ', 'ㄷ', 'ㄹ', 'ㄺ', 'ㄻ', 'ㄼ', 'ㄽ', 'ㄾ', 'ㄿ', 'ㅀ', 'ㅁ', 'ㅂ', 'ㅄ', 'ㅅ', 'ㅆ', 'ㅇ', 'ㅈ', 'ㅊ', 'ㅋ', 'ㅌ', 'ㅍ', 'ㅎ']
 
-for filename in banner_candidates:
-    banner_path = os.path.join(ASSETS_DIR, filename)
-    if os.path.exists(banner_path):
-        st.image(banner_path, use_container_width=True)
-        banner_found = True
-        break 
+BASIC_CHO = ['ㄱ', 'ㄴ', 'ㄷ', 'ㄹ', 'ㅁ', 'ㅂ', 'ㅅ', 'ㅇ', 'ㅈ', 'ㅊ', 'ㅋ', 'ㅌ', 'ㅍ', 'ㅎ']
+BASIC_JUNG = ['ㅏ', 'ㅓ', 'ㅗ', 'ㅜ', 'ㅡ', 'ㅣ']
 
-if not banner_found:
-    st.caption("※ 배너 이미지를 assets 폴더에 넣어주세요.")
-
-st.markdown("""
-    <h1 style='color: #FF9F1C; text-align: center; margin-top: 10px; margin-bottom: 0px;'>
-        🏫 모두의 AI 알림장
-    </h1>
-""", unsafe_allow_html=True)
-
-# ==========================================
-# 7. 언어 선택 및 입력 로직
-# ==========================================
-st.markdown("### 🌍 언어를 선택하세요 (Language)")
-
-radio_options = [
-    "한국어 (Korean, 한국어)", 
-    "중국어 (Chinese, 中文)", 
-    "베트남어 (Vietnamese, Tiếng Việt)", 
-    "영어 (English, English)", 
-    "필리핀어 (Tagalog, Filipino)", 
-    "태국어 (Thai, ภาษาไทย)", 
-    "일본어 (Japanese, 日本語)", 
-    "러시아어 (Russian, Русский)", 
-    "몽골어 (Mongolian, Монгол хэл)", 
-    "우즈베크어 (Uzbek, Oʻzbekcha)", 
-    "캄보디아어 (Cambodian, ភាសាខ្មែរ)", 
-    "직접 입력 (Type Language)"
+STAGE2_WORDS = [
+    "강", "공", "국", "글", "김", "길", "꿈", "눈", "달", "돌",
+    "동", "말", "물", "문", "발", "밤", "밥", "방", "별", "봄",
+    "북", "불", "산", "상", "섬", "손", "송", "술", "실", "집",
+    "책", "창", "춤", "콩", "탑", "팔", "풀", "학", "힘", "곰",
+    "굴", "금", "돈", "등", "땀", "땅", "떡", "목", "몸", "벽",
+    "병", "빵", "성", "약", "양", "왕", "용", "원", "월", "입",
+    "종", "줄"
 ]
 
-selected_radio = st.radio("Label Hidden", radio_options, horizontal=False, label_visibility="collapsed")
+def generate_word(stage, exclude_word=None):
+    while True:
+        if stage == 1:
+            cho = random.choice(BASIC_CHO)
+            jung = random.choice(BASIC_JUNG)
+            cho_idx = CHOSUNG.index(cho)
+            jung_idx = JUNGSUNG.index(jung)
+            word = chr(0xAC00 + (cho_idx * 21 + jung_idx) * 28)
+        else:
+            word = random.choice(STAGE2_WORDS)
+        
+        if word != exclude_word:
+            return word
 
-final_target_lang = "한국어"
-current_ui = ui_lang["한국어"]
+def decompose_syllable(char: str):
+    code = ord(char) - 0xAC00
+    cho = CHOSUNG[code // 588]
+    jung = JUNGSUNG[(code % 588) // 28]
+    jong = JONGSUNG[code % 28]
+    return cho, jung, jong
 
-if selected_radio == "직접 입력 (Type Language)":
-    col1, col2 = st.columns([3, 1])
-    with col1:
-        st.text_input(
-            "나라/언어 입력", 
-            placeholder="예: France, Nepal",
-            label_visibility="collapsed",
-            key="widget_input",
-            on_change=apply_input 
-        )
-    with col2:
-        st.button("적용 (Apply)", on_click=apply_input, use_container_width=True)
+# ==========================================
+# 2. 띄어 읽기 연습 데이터 (초등 1~2학년 수준 2어절 / 3어절)
+# ==========================================
+SENTENCES_2_EOJEOL = [
+    "나비가 날아간다.",
+    "강아지가 달린다.",
+    "꽃이 피었습니다.",
+    "구름이 흘러간다.",
+    "바람이 붑니다.",
+    "아기가 웃습니다.",
+    "새가 노래한다.",
+    "비가 내립니다.",
+    "사과가 맛있습니다.",
+    "학교에 갑니다.",
+    "책을 읽습니다.",
+    "친구를 만났습니다.",
+    "별이 반짝인다.",
+    "나무가 자랍니다.",
+    "고양이가 잠잔다."
+]
+
+SENTENCES_3_EOJEOL = [
+    "아버지가 방에 들어가신다.",
+    "아기가 방에서 놀아요.",
+    "동생이 우유를 마신다.",
+    "고양이가 생선을 먹는다.",
+    "선생님이 책을 읽으신다.",
+    "친구가 공을 던진다.",
+    "엄마가 사과를 깎으신다.",
+    "다람쥐가 도토리를 줍는다.",
+    "개구리가 연못에 빠졌다.",
+    "하늘에 무지개가 떴다.",
+    "아이들이 운동장에서 논다.",
+    "참새가 나무에 앉았다.",
+    "할머니가 꽃을 가꾸신다.",
+    "우리가 교실을 청소한다.",
+    "형아가 연을 날린다."
+]
+
+def generate_sentence(stage, exclude_sentence=None):
+    pool = SENTENCES_2_EOJEOL if stage == 1 else SENTENCES_3_EOJEOL
+    while True:
+        sentence = random.choice(pool)
+        if sentence != exclude_sentence:
+            return sentence
+
+def format_slash_hint(sentence):
+    """문장의 의미단위(어절) 사이에 빗금(/)을 삽입하여 반환"""
+    end_punct = sentence[-1] if sentence[-1] in [".", "!", "?"] else ""
+    body = sentence[:-1] if end_punct else sentence
+    return " / ".join(body.split()) + end_punct
+
+def format_phrased_tts_text(sentence):
+    """TTS가 의미단위(어절)마다 실제로 숨을 고르며 끊어 읽도록 쉼표 간격 부여"""
+    end_punct = sentence[-1] if sentence[-1] in [".", "!", "?"] else "."
+    body = sentence[:-1] if sentence[-1] in [".", "!", "?"] else sentence
+    return ", ".join(body.split()) + end_punct
+
+# ==========================================
+# 3. 교과서 긴 글(문단) 읽기 데이터 (짧은 문단 3문장 / 긴 문단 4문장)
+# ==========================================
+PARAGRAPHS_SHORT = [
+    {
+        "unit": "1학년 국어 · 나와 가족",
+        "sentences": [
+            "우리 가족은 모두 네 명입니다.",
+            "아침마다 다 같이 모여 맛있게 밥을 먹습니다.",
+            "나는 우리 가족을 정말 사랑합니다."
+        ]
+    },
+    {
+        "unit": "1학년 국어 · 학교와 이웃",
+        "sentences": [
+            "아침에 일찍 일어나 가방을 메고 학교에 갑니다.",
+            "교실 문을 열고 친구들에게 반갑게 인사합니다.",
+            "오늘도 선생님과 재미있는 공부를 합니다."
+        ]
+    },
+    {
+        "unit": "1학년 국어 · 문장 부호 살려 읽기",
+        "sentences": [
+            "봄비가 촉촉하게 내립니다.",
+            "땅속에서 작은 새싹이 고개를 내밉니다.",
+            "와, 노란 개나리꽃도 활짝 피었습니다!"
+        ]
+    },
+    {
+        "unit": "1학년 국어 · 자연과 동물",
+        "sentences": [
+            "하얀 토끼가 풀밭에서 깡충깡충 뜁니다.",
+            "귀를 쫑긋 세우고 주위를 둘러봅니다.",
+            "달콤한 당근을 찾았는지 기분이 좋아 보입니다."
+        ]
+    },
+    {
+        "unit": "1학년 국어 · 바른 생활",
+        "sentences": [
+            "점심시간에 친구들과 운동장에서 공놀이를 했습니다.",
+            "종이 울리자 손을 깨끗이 씻고 교실로 들어왔습니다.",
+            "자리에 바르게 앉아 다음 수업을 준비합니다."
+        ]
+    }
+]
+
+PARAGRAPHS_LONG = [
+    {
+        "unit": "2학년 국어 · 겪은 일 나타내기",
+        "sentences": [
+            "주말에 가족과 함께 가까운 공원에 다녀왔습니다.",
+            "시원한 바람이 불어서 산책하기에 딱 좋았습니다.",
+            "연못 위에서 헤엄치는 오리 가족도 보았습니다.",
+            "다음에 또 놀러 오자고 약속하며 집으로 돌아왔습니다."
+        ]
+    },
+    {
+        "unit": "2학년 국어 · 분위기를 살려 읽기",
+        "sentences": [
+            "깊은 밤 숲속에 조용히 달빛이 비칩니다.",
+            "부엉이 한 마리가 나뭇가지에 앉아 노래를 부릅니다.",
+            "풀벌레들도 작은 목소리로 장단을 맞춥니다.",
+            "숲속 친구들이 모두 행복한 꿈을 꾸며 잠이 듭니다."
+        ]
+    },
+    {
+        "unit": "2학년 국어 · 마음을 전해요",
+        "sentences": [
+            "친구가 미술 시간에 색연필을 빌려주었습니다.",
+            "덕분에 멋진 그림을 끝까지 완성할 수 있었습니다.",
+            "나는 친구에게 고맙다고 진심을 담아 말했습니다.",
+            "서로 돕고 배려하니 우리 반이 더욱 따뜻해졌습니다."
+        ]
+    },
+    {
+        "unit": "2학년 국어 · 장면을 상상하며",
+        "sentences": [
+            "여름 방학에 할머니 댁 마당에서 수박을 먹었습니다.",
+            "빨갛고 시원한 수박이 입안에서 사르르 녹았습니다.",
+            "밤하늘에는 반짝이는 별들이 가득 떠 있었습니다.",
+            "평상에 누워 별자리를 찾던 시간이 오래 기억에 남습니다."
+        ]
+    },
+    {
+        "unit": "2학년 국어 · 서로 존중해요",
+        "sentences": [
+            "친구와 이야기할 때는 상대방의 눈을 바라봅니다.",
+            "친구가 말을 마칠 때까지 끝까지 귀 기울여 듣습니다.",
+            "고운 말로 대답하면 듣는 사람도 기분이 좋아집니다.",
+            "우리는 서로의 마음을 아끼는 멋진 이학년입니다."
+        ]
+    }
+]
+
+def generate_paragraph(stage, exclude_text=None):
+    pool = PARAGRAPHS_SHORT if stage == 1 else PARAGRAPHS_LONG
+    while True:
+        item = random.choice(pool)
+        full_text = " ".join(item["sentences"])
+        if full_text != exclude_text:
+            return item
+
+def normalize_korean_only(text: str) -> str:
+    return re.sub(r"[^가-힣0-9]", "", text)
+
+def evaluate_paragraph_reading(target_sentences, spoken_text):
+    target_full = " ".join(target_sentences)
+    norm_target = normalize_korean_only(target_full)
+    norm_spoken = normalize_korean_only(spoken_text)
     
-    saved_val = st.session_state.get('custom_input', '').strip()
+    if not norm_spoken:
+        return 0.0, []
     
-    if saved_val:
-        final_target_lang = saved_val
-        current_ui = get_ui_language(final_target_lang)
-    else:
-        current_ui = ui_lang["한국어"]
-        final_target_lang = ""
-else:
-    st.session_state['custom_input'] = '' 
-    lang_key = selected_radio.split(" ")[0]
-    current_ui = ui_lang.get(lang_key, ui_lang["한국어"])
+    ratio = SequenceMatcher(None, norm_target, norm_spoken).ratio()
+    accuracy = round(ratio * 100, 1)
     
-    if "(" in selected_radio:
-        final_target_lang = selected_radio.split("(")[1].split(",")[0].strip()
-    else:
-        final_target_lang = lang_key
-
-st.divider()
+    target_words = [re.sub(r"[^\w가-힣]", "", w) for w in target_full.split()]
+    spoken_words = [re.sub(r"[^\w가-힣]", "", w) for w in spoken_text.split()]
+    
+    missing_or_wrong = []
+    for tw in target_words:
+        if not tw:
+            continue
+        if tw in spoken_words or tw in norm_spoken:
+            continue
+        best_sim = max([SequenceMatcher(None, tw, sw).ratio() for sw in spoken_words], default=0.0)
+        if best_sim < 0.7:
+            missing_or_wrong.append(tw)
+            
+    return accuracy, missing_or_wrong
 
 # ==========================================
-# 8. 메인 화면
+# 4. 수학 학습 데이터 (크기 비교 및 문장제)
 # ==========================================
-st.markdown(f"""
-    <div class='subtitle-text'><h3>{current_ui['subtitle']}</h3></div>
-""", unsafe_allow_html=True)
-
-st.write("") 
-
-tab1, tab2 = st.tabs([current_ui['tab_camera'], current_ui['tab_upload']])
-img_file = None
-
-with tab1:
-    camera_img = st.camera_input(current_ui['cam_label'])
-    if camera_img: img_file = camera_img
-with tab2:
-    uploaded_img = st.file_uploader(current_ui['upload_label'], type=['png', 'jpg', 'jpeg'])
-    if uploaded_img: img_file = uploaded_img
-
-# ==========================================
-# 9. AI 분석 실행
-# ==========================================
-if img_file and final_target_lang:
-    with st.spinner(f"🤖 AI가 분석 중입니다... (Target: {final_target_lang})"):
-        
-        raw_image = Image.open(img_file)
-        image = resize_image_for_speed(raw_image)
-        
-        output_format_example = """
-        {
-            "detected_lang": "Mongolian",
-            "summary": "Margash...",
-            "translation": "(Translation)",
-            "keywords": [
-                {"file_key": "운동화", "display_word": "운동화 (Language)", "emoji": "👟"}
-            ]
-        }
-        """
-
-        prompt = f"""
-        You are a smart assistant for school notices.
-        
-        [INPUT INFO]
-        User Input: "{final_target_lang}"
-        
-        [TASK 1: DETECT LANGUAGE]
-        1. Determine the target language based on user input.
-        
-        [TASK 2: PROCESSING]
-        1. **detected_lang**: Name of the language.
-        2. **summary**: 
-           - Write ONLY in 'detected_lang'.
-           - **Goal**: Summarize for elderly users (Easy to read), but **NEVER** use words like "Grandma(할머니)", "Grandchild(손주)". 
-           - **Style**: Strictly **Noun-ending (명사형)**. No full sentences (e.g., do not use '입니다', '하세요'). No conversational tone.
-           - **Format**:
-             [Title]
-             (Empty Line)
-             시간: MM. DD(Day)
-             장소: ...
-             준비물: ...
-             숙제: ...
-             (Add other keys if necessary)
-           - **Constraint**: Keep it concise. No long sentences.
-           - Use '\\n' for line breaks.
-           
-        3. **translation**: Translate the FULL content into 'detected_lang'.
-        
-        4. **keywords**: Extract **ALL** necessary supplies or key items mentioned in the notice.
-           - **Constraint**: Do NOT limit the number. If there are 5 items, extract 5. If 1, extract 1. (Max 8 items).
-           - "file_key": The word in **KOREAN** (Standard noun for file matching). e.g., "운동화".
-           - "display_word": The word in **'detected_lang'**. 
-             **IMPORTANT**: If 'detected_lang' is Korean, this MUST be in Korean. 
-             e.g., If detected_lang is English -> "Sneakers", If Korean -> "운동화".
-           - "emoji": Matching emoji.
-        
-        [OUTPUT JSON]
-        {output_format_example}
-        """
-        
-        try:
-            response = model.generate_content([prompt, image])
-            
-            text_response = response.text
-            if "```json" in text_response:
-                text_response = text_response.split("```json")[1].split("```")[0]
-            elif "```" in text_response:
-                text_response = text_response.split("```")[1].split("```")[0]
-            
-            data = json.loads(text_response.strip(), strict=False)
-
-            st.divider()
-            
-            # [결과 1] 준비물 아이콘
-            st.markdown(f"### {current_ui['result_header']}")
-            
-            keywords_data = data.get('keywords', [])
-            
-            if keywords_data:
-                html_content = '<div class="icon-row-container">'
-                
-                for item in keywords_data:
-                    file_key = item.get('file_key', '').strip()
-                    display_word = item.get('display_word', item.get('word', ''))
-                    emoji = item.get('emoji', '❓')
-                    
-                    icon_path = None
-                    for ext in ['.png', '.jpg', '.jpeg']:
-                        path = os.path.join(ASSETS_DIR, file_key + ext)
-                        if os.path.exists(path): icon_path = path; break
-                    
-                    html_content += '<div class="icon-item-box">'
-                    
-                    if icon_path:
-                        img_base64 = get_image_base64(icon_path)
-                        html_content += f"<img src='data:image/png;base64,{img_base64}' class='unified-icon'>"
-                    else:
-                        html_content += f"<div class='unified-icon' style='font-size: 50px; display: flex; align-items: center; justify-content: center;'>{emoji}</div>"
-                        
-                    html_content += f"<p class='icon-text'>{display_word}</p>"
-                    html_content += '</div>'
-
-                html_content += '</div>'
-                st.markdown(html_content, unsafe_allow_html=True)
+def generate_compare_numbers(stage, exclude_pair=None):
+    while True:
+        if stage == 1:
+            a = random.randint(1, 9)
+            b = a if random.random() < 0.15 else random.randint(1, 9)
+        elif stage == 2:
+            one_digit = random.randint(1, 9)
+            two_digit = random.randint(10, 99)
+            if random.choice([True, False]):
+                a, b = one_digit, two_digit
             else:
-                 st.info("아이콘으로 표시할 내용이 없습니다.")
+                a, b = two_digit, one_digit
+        else:
+            if random.random() < 0.5:
+                tens = random.randint(1, 9)
+                a = tens * 10 + random.randint(0, 9)
+                b = tens * 10 + random.randint(0, 9)
+            else:
+                a = random.randint(10, 99)
+                b = random.randint(10, 99)
+        
+        if (a, b) != exclude_pair:
+            return (a, b)
 
-            st.write("") 
-            
-            # [결과 2] 요약 (하늘색 박스)
-            st.markdown(f"### {current_ui['summary_header']}")
-            
-            # 🔊 TTS 생성 및 재생 코드 추가
-            summary_text = data.get('summary', '요약 없음')
-            
-            # 오디오 생성
-            try:
-                tts_lang = get_tts_lang_code(final_target_lang)
-                tts = gTTS(text=summary_text, lang=tts_lang)
-                mp3_fp = io.BytesIO()
-                tts.write_to_fp(mp3_fp)
-                st.audio(mp3_fp, format='audio/mp3') # 오디오 플레이어 표시
-            except Exception as e:
-                st.warning("🔊 음성을 생성하지 못했습니다.")
-
-            # 텍스트 표시
-            st.markdown(f"""
-                <div class='summary-box'>
-                    {summary_text.replace('\n', '<br>')}
-                </div>
-            """, unsafe_allow_html=True)
-            
-            st.write("")
-            
-            # [결과 3] 전체 번역문
-            detected = data.get('detected_lang', final_target_lang)
-            with st.expander(f"🌍 {current_ui['trans_btn']} ({detected})"):
-                st.markdown(f"<div style='font-size: 20px; line-height: 1.8;'>{data.get('translation', '번역 실패')}</div>", unsafe_allow_html=True)
-                
-        except Exception as e:
-            st.error("오류가 발생했습니다.")
-            st.markdown(f"<div class='error-details'>{str(e)}</div>", unsafe_allow_html=True)
-
-# ==========================================
-# 10. [하단] 앱 설치 방법 가이드 (영어 병기)
-# ==========================================
-st.divider() 
-
-with st.expander("📲 앱 설치 방법 보기 (Install App Guide)", expanded=False):
-    st.markdown("""
-    <div style='background-color: #f0f2f6; padding: 15px; border-radius: 10px;'>
-        <b style='color: #007BFF;'>안드로이드 (Samsung Galaxy)</b><br>
-        1. 화면 오른쪽 위(또는 아래) <b>점 3개(⋮)</b> 클릭<br>
-           <span style='color:gray; font-size:0.9em;'>(Click the 3 dots at the top right)</span><br>
-        2. <b>[홈 화면에 추가]</b> 또는 <b>[앱 설치]</b> 클릭<br>
-           <span style='color:gray; font-size:0.9em;'>(Click 'Add to Home screen' or 'Install App')</span><br>
-        3. <b>[추가]</b> 버튼 클릭<br>
-           <span style='color:gray; font-size:0.9em;'>(Click 'Add')</span><br>
-        <br>
-        <b style='color: #007BFF;'>아이폰 (iPhone iOS)</b><br>
-        1. 화면 아래 <b>내보내기(공유) 버튼</b> 클릭<br>
-           <span style='color:gray; font-size:0.9em;'>(Click the Share button at the bottom)</span><br>
-        2. 메뉴를 올려서 <b>[홈 화면에 추가]</b> 클릭<br>
-           <span style='color:gray; font-size:0.9em;'>(Scroll down and click 'Add to Home Screen')</span><br>
-        3. 오른쪽 위 <b>[추가]</b> 클릭<br>
-           <span style='color:gray; font-size:0.9em;'>(Click 'Add' at the top right)</span><br>
-        <br>
-        <hr>
-        💡 <b>가족 채팅방</b>에 이 주소를 공유해두면 설치 없이도 편하게 쓸 수 있어요!<br>
-        <span style='color:gray; font-size:0.9em;'>(Share this link in your family chat room for easy access!)</span>
-    </div>
-    """, unsafe_allow_html=True)
+WORD_PROBLEMS = [
+    {"text": "사과가 3개, 배가 2개 있습니다. 모두 몇 개일까요?", "n1": 3, "op": "+", "n2": 2, "ans": 5, "e1": "🍎", "e2": "🍐"},
+    {"text": "딸기가 4개, 바나나가 5개 있습니다. 과일은 모두 몇 개일까요?", "n1": 4, "op": "+", "n2": 5, "ans": 9, "e1": "🍓", "e2": "🍌"},
+    {"text": "강아지 2마리와 고양이 4마리가 놀고 있습니다. 동물은 모두 몇 마리일까요?", "n1": 2, "op": "+", "n2": 4, "ans": 6, "e1": "🐶", "e2": "🐱"},
+    {"text": "빨간 풍선 5개와 파란 풍선 3개가 있습니다. 풍선은 모두 몇 개일까요?", "n1": 5, "op": "+", "n2": 3, "ans": 8, "e1": "🎈", "e2": "🔵"},
+    {"text": "연필이 6자루, 공책이 2권 있습니다. 학용품은 모두 몇 개일까요?", "n1": 6, "op": "+", "n2": 2, "ans": 8, "e1": "✏️", "e2": "📒"},
+    {"text": "병아리 4마리가 있었는데 3마리가 더 왔습니다. 병아리는 모두 몇 마리일까요?", "n1": 4, "op": "+", "n2": 3, "ans": 7, "e1": "🐤", "e2": "🐤"},
+    {"text": "축구공이 3개, 농구공이 3개 있습니다. 공은 모두 몇 개일까요?", "n1": 3, "op": "+", "n2": 3, "ans": 6, "e1": "⚽", "e2": "🏀"},
+    {"text": "사탕이 6개 있었습니다. 그중에서 2개를 먹었습니다. 남은 사탕은 몇 개일까요?", "n1": 6, "op": "-", "n2": 2, "ans": 4, "e1": "🍬", "e2": "🍬"},
+    {"text": "주차장에 자동차가 7대 있었습니다. 3대가 떠났다면 남은 자동차는 몇 대일까요?", "n1": 7, "op": "-", "n2": 3
