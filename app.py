@@ -475,7 +475,7 @@ def play_tts_audio(text_to_read: str, speed: float = 0.82):
         st.audio(audio_bytes, format="audio/mp3")
 
 # ==========================================
-# 1. 한 글자 발음 연습 데이터 (초등 1·2학년 교과서 및 생활 한 글자 낱말 통합)
+# 1. 비슷한 글자 찾기 데이터 (초등 1·2학년 교과서 및 생활 한 글자 낱말 통합)
 # ==========================================
 CHOSUNG = ['ㄱ', 'ㄲ', 'ㄴ', 'ㄷ', 'ㄸ', 'ㄹ', 'ㅁ', 'ㅂ', 'ㅃ', 'ㅅ', 'ㅆ', 'ㅇ', 'ㅈ', 'ㅉ', 'ㅊ', 'ㅋ', 'ㅌ', 'ㅍ', 'ㅎ']
 JUNGSUNG = ['ㅏ', 'ㅐ', 'ㅑ', 'ㅒ', 'ㅓ', 'ㅔ', 'ㅕ', 'ㅖ', 'ㅗ', 'ㅘ', 'ㅙ', 'ㅚ', 'ㅛ', 'ㅜ', 'ㅝ', 'ㅞ', 'ㅟ', 'ㅠ', 'ㅡ', 'ㅢ', 'ㅣ']
@@ -568,7 +568,7 @@ def format_phrased_tts_text(sentence):
     return ", ".join(body.split()) + end_punct
 
 # ==========================================
-# 3. 교과서 긴 글 읽기 데이터 (짧은 문단 3문장 / 긴 문단 4문장)
+# 3. 긴 글 읽기 연습 데이터 (1단계: 짧은 문단 / 2단계: 긴 문단)
 # ==========================================
 PARAGRAPHS_SHORT = [
     {
@@ -787,7 +787,7 @@ if "student_info" not in st.session_state:
 if "learning_logs" not in st.session_state:
     st.session_state.learning_logs = []
 
-# [국어 1] 한 글자 발음 연습 상태
+# [국어 1] 비슷한 글자 찾기 상태
 if "k1_streak" not in st.session_state:
     st.session_state.k1_streak = 0
 if "k1_target" not in st.session_state:
@@ -955,16 +955,16 @@ if mode == "학생용":
         with tab_korean:
             korean_choice = st.radio(
                 "어떤 연습을 할까요?",
-                ["1. 한 글자 발음 연습", "2. 띄어 읽기 연습", "3. 긴 글 읽기 연습"],
+                ["1. 비슷한 글자 찾기", "2. 띄어 읽기 연습", "3. 긴 글 읽기 연습"],
                 horizontal=True
             )
             st.divider()
             
             # ------------------------------------------
-            # [국어 1] 한 글자 발음 연습 (교과서·생활 한 글자 낱말 통합)
+            # [국어 1] 비슷한 글자 찾기
             # ------------------------------------------
-            if korean_choice == "1. 한 글자 발음 연습":
-                st.subheader("1. 한 글자 발음 연습")
+            if korean_choice == "1. 비슷한 글자 찾기":
+                st.subheader("1. 비슷한 글자 찾기")
                 
                 col_stat1, col_stat2 = st.columns([3, 1])
                 with col_stat1:
@@ -1045,7 +1045,7 @@ if mode == "학생용":
                                     max_count = counts.most_common(1)[0][1]
                                     
                                     if counts[target_word] == max_count:
-                                        log_attempt("국어", "한 글자 발음 연습", target_word, spoken_text, True, "없음", tts_used=st.session_state.k1_tts_used)
+                                        log_attempt("국어", "비슷한 글자 찾기", target_word, spoken_text, True, "없음", tts_used=st.session_state.k1_tts_used)
                                         st.session_state.k1_solved = True
                                         st.session_state.k1_last_spoken = spoken_text
                                         st.session_state.k1_streak += 1
@@ -1068,7 +1068,7 @@ if mode == "학생용":
                                             wrong_parts.append("받침(끝소리)")
                                         
                                         wrong_desc = ", ".join(wrong_parts)
-                                        log_attempt("국어", "한 글자 발음 연습", target_word, spoken_char, False, f"{wrong_desc} 오류", tts_used=st.session_state.k1_tts_used)
+                                        log_attempt("국어", "비슷한 글자 찾기", target_word, spoken_char, False, f"{wrong_desc} 오류", tts_used=st.session_state.k1_tts_used)
                                         st.error(f"💡 '{spoken_char}'(으)로 들렸어요! **{wrong_desc}** 부분을 구별해서 다시 읽어볼까요?")
                                         
                                         cho_html = f"<span style='color: red;'>{t_cho}</span>" if not cho_ok else t_cho
